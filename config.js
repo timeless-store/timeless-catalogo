@@ -254,7 +254,7 @@ const CATALOGO_CONFIG = {
   },
 
   // Productos que NO muestran "Restock en camino" aunque el dashboard lo diga (salen como Agotado).
-  SIN_AVISO_RESTOCK: [],
+  SIN_AVISO_RESTOCK: ['Pant Chain Chrome Hearts'],
 
   // Productos que NO salen como disponibles hasta esa hora (Lima), aunque el Excel ya tenga stock.
   // Antes se ven como estaban (agotados). Ejemplo: 'Nombre exacto': 'AAAA-MM-DD HH:MM'.
