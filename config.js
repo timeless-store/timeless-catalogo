@@ -182,8 +182,8 @@ const CATALOGO_CONFIG = {
   PROMOS_TITULO: '',
   PROMOS_ETIQUETA: '',                           // arriba del título al abrir un combo (vacío = "Promoción")
   PROMOS_HERO: '',                                // botón grande del inicio (vacío = "🔥 Promos disponibles")
-  PROMOS_HERO_SUB: 'Combos con cinturón premium y envío gratis',    // primera parte de la línea de abajo del botón (vacío = solo la fecha)
-  PROMOS_SUBTITULO: 'Envío gratis en estos combos. Toca un combo para ver las fotos y videos de cada producto y agrégalo al carrito: el precio de la promo se aplica solo.',
+  PROMOS_HERO_SUB: '',    // primera parte de la línea de abajo del botón (vacío = solo la fecha)
+  PROMOS_SUBTITULO: 'Toca un combo para ver las fotos y videos de cada producto y agrégalo al carrito: el precio de la promo se aplica solo.',
 
   // Solo para la página de PRUEBAS: muestra las promos aunque todavía no llegue su
   // fecha de inicio ("Desde" en promos.csv). En el catálogo real va en false.
@@ -223,6 +223,17 @@ const CATALOGO_CONFIG = {
     'Anillos Demon & Angel Wings Duki': 18,
     'Pant Chain Spiderboy': 29, 'Pant Chain Y2K Pearls': 29, 'Pant Chain Skeleton': 30, 'Pant Chain Chrome Hearts': 30,
   }},
+
+  // Compensación por llegada tardía (pedido de Alberto, 1-dic-2026): el producto sale a su precio
+  // de CAMPANA_PRECIOS (Black Friday) durante 2 días enteros, desde el día SIGUIENTE a su llegada
+  // (fecha 'AAAA-MM-DD'; hora de Lima). Vacío '' = todavía no llega (no pasa nada). Cuando llegue,
+  // solo se escribe la fecha de llegada y las fechas salen solas.
+  COMPENSACION_LLEGADA: {
+    'Collar Shadow Cross': '2026-12-01',
+    'Collar Gothic Pearls': '2026-12-01',
+    'Collar Phantom Star': '',
+    'Collar Starboy': '',
+  },
 
   // Botón azul del inicio mientras dura el Black Friday (sale cuando no hay combos de promos).
   CAMPANA_HERO: {desde: '2026-11-22 00:00', hasta: '2026-12-02 23:59',
@@ -264,7 +275,7 @@ const CATALOGO_CONFIG = {
   // Botoncito extra al inicio de los avisos del inicio (antes de "Puntos de recojo sin costo").
   // Sale solo hasta "hasta" y mientras el producto esté disponible.
   // Ejemplo: {producto: 'Nombre exacto', texto: 'Volvieron los anillos Duki 🖤', hasta: 'AAAA-MM-DD HH:MM'}
-  AVISO_CHIP: {producto: 'Anillos Demon & Angel Wings Duki', texto: 'Volvieron los anillos Duki 🖤', hasta: '2026-12-02 23:59'},
+  AVISO_CHIP: {producto: 'Collar Ameri Duki', texto: 'Llegaron los collares Duki 💜', hasta: '2026-12-10 23:59'},
 
   // Líneas dentro de una categoría (columna "Linea" de la hoja). Se muestran como
   // etiqueta en la tarjeta (con esta descripción al pasar el cursor) y en la ficha.

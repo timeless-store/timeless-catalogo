@@ -99,7 +99,16 @@ function campanaDe(nombre){
   const amp = c.ampliacion, anuncio = amp && parseFechaLima(amp.anuncio);
   const desde = parseFechaLima(c.desde);
   const hasta = anuncio && !isNaN(anuncio) && Date.now() >= anuncio ? parseFechaLima(amp.hasta) : parseFechaLima(c.hasta);
-  return desde && hasta ? {precio: c.precios[nombre], desde: desde, hasta: hasta} : null;
+  if(!desde || !hasta) return null;
+  const r = {precio: c.precios[nombre], desde: desde, hasta: hasta, extra: []};
+  // COMPENSACION_LLEGADA (config.js): si el producto llegó tarde, 2 días enteros al precio de la campaña
+  // desde el día siguiente a su llegada. Si se empalma con la campaña, se une; si no, es una ventana aparte.
+  const lleg = (cfg.COMPENSACION_LLEGADA || {})[nombre], l0 = lleg ? parseFechaLima(lleg + ' 00:00') : null;
+  if(l0 !== null && !isNaN(l0)){
+    const cd = l0 + 86400000, ch = l0 + 3 * 86400000;
+    if(cd <= hasta) r.hasta = Math.max(hasta, ch); else r.extra.push({desde: cd, hasta: ch});
+  }
+  return r;
 }
 // Etapas de una campaña (FRANJA, CAMPANA_HERO en config.js): desde cada "desde" se cambian esos
 // datos (texto, hasta, urgente…). Devuelve la campaña con todas las etapas que ya empezaron.
@@ -411,6 +420,8 @@ function ofertaDe(p, ahora){
       if(av && !isNaN(av) && av < ini) ini = av;
     }
     if(ahora >= ini && ahora < c.hasta) return {precio: c.precio, hasta: c.hasta, campana: true};
+    const ex = (c.extra || []).find(w => ahora >= w.desde && ahora < w.hasta);
+    if(ex) return {precio: c.precio, hasta: ex.hasta, campana: true};
   }
   if(!(p.precioOferta > 0 && p.precioOferta < p.precio)) return null;
   if(p.ofertaDesde && ahora < p.ofertaDesde) return null;
