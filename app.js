@@ -858,7 +858,7 @@ function tarjetaHTML(e, ahora){
   let tags = '';
   if(e.lanzamiento) tags = '<span class="tag tag-drop">NEW DROP</span>';
   else if(e.proximamente) tags = '<span class="tag tag-nuevo">Próximamente</span>';
-  else if(e.restock) tags = '<span class="tag tag-restock">Restock en camino</span>';
+  else if(e.restock) tags = '<span class="tag tag-restock">Restock en camino</span><span class="tag-salto"></span><span class="tag tag-agotado">Agotado</span>';
   else if(!e.disponible) tags = '<span class="tag tag-agotado">Agotado</span>';
   else {
     if(e.newDrop) tags += '<span class="tag tag-drop">NEW DROP</span>';
@@ -2168,7 +2168,7 @@ function renderFicha(indice){
         ? '<div class="variantes"><div class="variantes-titulo">Color</div><div class="chips">' +
           e.variantes.map(v => '<button type="button" class="chip' + (v.id === p.id ? ' activo' : '') + (v.disponible ? '' : ' agotado') +
             '" data-variante="' + esc(v.id) + '">' + esc(v.variante || v.nombre) +
-            (v.disponible ? '' : (v.proximamente ? ' · Próximamente' : (v.restock ? ' · En camino' : ' · Agotado'))) + '</button>').join('') +
+            (v.disponible ? '' : (v.proximamente ? ' · Próximamente' : (v.restock ? ' · Agotado, en camino' : ' · Agotado'))) + '</button>').join('') +
           '</div></div>'
         : '') +
       (p.disponible && (ofertaDe(p, ahora) || {}).campana
@@ -2177,7 +2177,7 @@ function renderFicha(indice){
       '<div class="ficha-precios">' + preciosHTML(p, ahora) +
         (p.disponible && pctCampana(p, ahora) > 0 ? '<span class="tag tag-pct tag-pct-ficha">-' + pctCampana(p, ahora) + '%</span>' : '') + '</div>' +
       // Restock en camino: botón amarillo que baja al "Avísame".
-      (p.restock ? '<button type="button" class="btn btn-restock" data-ir-aviso>Restock en camino · Te avisamos apenas llegue</button>' : '') +
+      (p.restock ? '<div style="margin-top:8px"><span class="tag tag-agotado">Agotado</span></div><button type="button" class="btn btn-restock" data-ir-aviso>Restock en camino · Te avisamos apenas llegue</button>' : '') +
       (p.disponible && p.pocos ? '<div class="pocos">' + (p.quedan ? textoQuedan(p.quedan, true) : 'Últimas unidades') + '</div>' : '') +
       (p.disponible ? cuentaHTML(p, ahora, 'ficha-cuenta') : '') +
       (p.envioGratis ? '<div class="envio-gratis" style="margin-top:8px">🚚 Envío gratis llevando este producto</div>' : '') +
