@@ -227,10 +227,11 @@ const CATALOGO_CONFIG = {
   // Compensación por llegada tardía (pedido de Alberto, 1-dic-2026): el producto sale a su precio
   // de CAMPANA_PRECIOS (Black Friday) durante 2 días enteros, desde el día SIGUIENTE a su llegada
   // (fecha 'AAAA-MM-DD'; hora de Lima). Vacío '' = todavía no llega (no pasa nada). Cuando llegue,
-  // solo se escribe la fecha de llegada y las fechas salen solas.
+  // solo se escribe la fecha de llegada y las fechas salen solas. Para alargarlo en un producto:
+  // {llegada: 'AAAA-MM-DD', hasta: 'AAAA-MM-DD HH:MM'} (Shadow y Gothic: Alberto, 3-dic).
   COMPENSACION_LLEGADA: {
-    'Collar Shadow Cross': '2026-12-01',
-    'Collar Gothic Pearls': '2026-12-01',
+    'Collar Shadow Cross': {llegada: '2026-12-01', hasta: '2026-12-05 23:59'},
+    'Collar Gothic Pearls': {llegada: '2026-12-01', hasta: '2026-12-05 23:59'},
     'Collar Phantom Star': '',
     'Collar Starboy': '',
   },

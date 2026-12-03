@@ -103,9 +103,11 @@ function campanaDe(nombre){
   const r = {precio: c.precios[nombre], desde: desde, hasta: hasta, extra: []};
   // COMPENSACION_LLEGADA (config.js): si el producto llegó tarde, 2 días enteros al precio de la campaña
   // desde el día siguiente a su llegada. Si se empalma con la campaña, se une; si no, es una ventana aparte.
-  const lleg = (cfg.COMPENSACION_LLEGADA || {})[nombre], l0 = lleg ? parseFechaLima(lleg + ' 00:00') : null;
+  const comp = (cfg.COMPENSACION_LLEGADA || {})[nombre], lleg = comp && (comp.llegada || comp);
+  const l0 = lleg ? parseFechaLima(lleg + ' 00:00') : null;
   if(l0 !== null && !isNaN(l0)){
-    const cd = l0 + 86400000, ch = l0 + 3 * 86400000;
+    const fin = comp.hasta ? parseFechaLima(comp.hasta) : NaN;   // "hasta" a mano: alarga los 2 días
+    const cd = l0 + 86400000, ch = fin > cd ? fin : l0 + 3 * 86400000;
     if(cd <= hasta) r.hasta = Math.max(hasta, ch); else r.extra.push({desde: cd, hasta: ch});
   }
   return r;
