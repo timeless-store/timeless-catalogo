@@ -49,20 +49,13 @@ const CATALOGO_CONFIG = {
   // Para verla de prueba sin prenderla: abrir la página con ?franja=prueba al final.
   FRANJA: {
     activa: true,
-    texto: 'BLACK FRIDAY · Hasta -30% · Del 27/11 al 02/12 · ¿Tienes acceso anticipado? Ingresa tu código',
-    desde: '2026-11-21 00:00',
-    hasta: '2026-12-02 23:59',
+    texto: '🎄 PROMOS DE NAVIDAD · 2 collares: AHORRAS S/5 · 3 o más: S/10 · Cinturón + collar: AHORRAS S/10 · Hasta el 24 de diciembre',
+    desde: '2026-12-07 00:00',
+    hasta: '2026-12-24 23:59',
     // Etapas: desde cada fecha cambia el texto (y el fin). urgente = franja roja.
     etapas: [
-      {desde: '2026-11-26 00:00',
-       texto: 'BLACK FRIDAY · Empieza mañana viernes 27 a las 12:00 a.m. · Hasta -30% de descuento'},
-      // soloAcceso: esta etapa la ve únicamente quien ya puso el código (los demás ven la de arriba).
-      {desde: '2026-11-26 00:00', soloAcceso: true,
-       texto: 'ACCESO ANTICIPADO ACTIVO · Black Friday para todos desde mañana viernes 27'},
-      {desde: '2026-11-27 00:00',
-       texto: 'BLACK FRIDAY · Hasta -30% de descuento en el catálogo · Hasta el miércoles 02/12'},
-      {desde: '2026-12-02 00:00', urgente: true,
-       texto: 'ÚLTIMO DÍA DEL BLACK FRIDAY · Hasta -30% · Solo hoy hasta las 11:59 pm'},
+      {desde: '2026-12-24 00:00', urgente: true,
+       texto: '🎄 ÚLTIMO DÍA DE LAS PROMOS DE NAVIDAD · Solo hoy hasta las 11:59 p.m. · Collares y cinturón + collar'},
     ],
   },
 

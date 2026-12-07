@@ -3193,6 +3193,7 @@ function renderFranja(){
     // Dos mitades iguales: al llegar al final de una, empieza la otra sin salto.
     const mitad = ('<span>' + esc(f.texto) + '</span><span class="franja-sep" aria-hidden="true">✦</span>').repeat(6);
     el.innerHTML = '<div class="franja-pista"><div class="franja-mitad">' + mitad + '</div><div class="franja-mitad" aria-hidden="true">' + mitad + '</div></div>';
+    el.querySelector('.franja-pista').style.animationDuration = Math.max(35, Math.round(f.texto.length * 0.38)) + 's';
     el.setAttribute('aria-label', f.texto);
     el.hidden = false;
   }
