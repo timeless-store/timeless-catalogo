@@ -651,7 +651,8 @@ function aplicarPromos(lineas, ahora){
 }
 // Textos de promo que se muestran en la ficha de un producto.
 function promosDe(p, ahora){
-  return PROMOS.map((pr, i) => ({pr: pr, i: i})).filter(x => x.pr.texto && promoActiva(x.pr, ahora) && enAlcance(x.pr, p))
+  return PROMOS.map((pr, i) => ({pr: pr, i: i})).filter(x => x.pr.texto && promoActiva(x.pr, ahora) && enAlcance(x.pr, p) &&
+      (!esTarjeta(x.pr) || estadoCombo(x, ahora).disponible))
     .map(x => ({texto: x.pr.texto, i: x.i, combo: esTarjeta(x.pr)}));
 }
 
@@ -1009,7 +1010,7 @@ function estadoCombo(x, ahora){
   if(x.pr.tipo === 'minimo'){
     const todos = opcionesCasillero(x.pr.alcance.join('/'));
     return {casilleros: [todos], sel: [], completo: true, fotoAlt: '', normal: 0, gratis: false, quedan: 0,
-            disponible: todos.filter(p => p.disponible).length >= Math.max(1, x.pr.cantidad)};
+            disponible: todos.some(p => p.disponible)};   // con uno basta: se puede pedir repetido
   }
   const especiales = x.pr.fotoSiAgota || [];
   let fotoAlt = '';
@@ -3178,11 +3179,16 @@ function renderAvisoConfig(){
 // Franja animada de campañas (Cyber Wow, Black Friday…), configurada en config.js.
 function renderFranja(){
   const ahora = Date.now();
-  const f = etapaDe(cfg.FRANJA || {}, ahora);
+  const f = Object.assign({}, etapaDe(cfg.FRANJA || {}, ahora));   // copia: abajo se le recorta el texto
   const el = document.getElementById('franja');
   if(!el) return;
   const prueba = /[?&]franja=prueba\b/.test(location.search);
   const d = parseFechaLima(f.desde), h = parseFechaLima(f.hasta);
+  // quitarSiAgota: si esa promo ya no se puede armar, sus frases salen del texto.
+  if(f.texto && PRODUCTOS.length && PROMOS_LISTAS) (f.quitarSiAgota || []).forEach(q => {
+    const x = combosActivos(ahora).find(c => c.pr.nombre === q.promo);
+    if(!x || !estadoCombo(x, ahora).disponible) q.frases.forEach(t => { f.texto = f.texto.replace(t, ''); });
+  });
   const vigente = f.activa && f.texto &&
     (d === null || (!isNaN(d) && ahora >= d)) && (h === null || (!isNaN(h) && ahora < h));
   if(!(vigente || (prueba && f.texto))){ el.hidden = true; el.innerHTML = ''; el.dataset.texto = ''; return; }
