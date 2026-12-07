@@ -1,4 +1,4 @@
-Nombre,Tipo,Productos,Cantidad,Valor,Desde,Hasta,Activa,Texto,Foto,FotoSiAgota
+Nombre,Tipo,Productos,Cantidad,Valor,Desde,Hasta,Activa,Texto,Foto,FotoSiAgota,Grupo,Tarjeta
 Cinturón White Spider + Collar Demon Cross,combo,Cinturón White Spider|Collar Demon Cross,,79,2026-11-09 15:05,2026-11-21 23:59,SI,"Combo: Cinturón White Spider + Collar Demon Cross por S/79, con envío gratis",img/promos/combo-white-spider-demon.jpg,
 Cinturón Black Cross Deluxe + Collar Demon Cross,combo,Cinturón Black Cross Deluxe|Collar Demon Cross,,89,2026-11-09 15:05,2026-11-21 23:59,SI,"Combo: Cinturón Black Cross Deluxe + Collar Demon Cross por S/89, con envío gratis",img/promos/combo-bcd-demon.jpg,
 Cinturón Black Cross Deluxe + Cinturón Dark Knight,combo,Cinturón Black Cross Deluxe|Cinturón Dark Knight,,99,,2026-11-22 23:59,SI,"Combo: Cinturón Black Cross Deluxe + Cinturón Dark Knight por S/99, con envío gratis",img/promos/combo-bcd-darkknight.jpg,
@@ -8,5 +8,8 @@ Collar Ameri Duki x3,paquete,Collar Ameri Duki,3,110,,,NO,3 collares Ameri Duki 
 Collar Ameri Duki x2,paquete,Collar Ameri Duki,2,75,,,NO,2 collares Ameri Duki por S/75,,
 Collar Gengar x2,paquete,Collares Gengar,2,55,,,NO,2 collares Gengar por S/55 (en cualquier color),,
 Segundo collar -S/5 (EJEMPLO apagado),descuento,categoria:Collares,2,5,,,NO,Llevando 2 collares te descontamos S/5,,
-Collares Duki x2,paquete,Collar Ameri Duki|Collar Angel y Demon Wings Duki,2,85,2026-12-04 18:00,,SI,"2 collares Duki por S/85 (puedes mezclar Ameri y Angel y Demon Wings)",,
-Collar Duki + Anillos Duki,combo,Collar Ameri Duki/Collar Angel y Demon Wings Duki|Anillos Demon & Angel Wings Duki,,65,2026-12-04 18:00,,SI,"Combo: collar Duki + par de anillos Duki por S/65",img/promos/combo-duki-anillos.jpg,
+Collares Duki x2,paquete,Collar Ameri Duki|Collar Angel y Demon Wings Duki,2,85,2026-12-04 18:00,2026-12-07 00:00,SI,"2 collares Duki por S/85 (puedes mezclar Ameri y Angel y Demon Wings)",,
+Collar Duki + Anillos Duki,dupla,Collar Ameri Duki/Collar Angel y Demon Wings Duki|Anillos Demon & Angel Wings Duki,,5,2026-12-04 18:00,,SI,"Combo: collar Duki + par de anillos Duki y AHORRAS S/5 (queda en S/65)",img/promos/combo-duki-anillos.jpg,,diciembre,SI
+Promo collares,minimo,categoria:Collares,2,5,2026-12-07 00:00,2026-12-24 23:59,SI,"Promo collares: con 2 collares AHORRAS S/5; con 3 o más, AHORRAS S/10",img/promos/promo-collares.jpg,,diciembre,SI
+Promo collares (3 o más),minimo,categoria:Collares,3,10,2026-12-07 00:00,2026-12-24 23:59,SI,,,,diciembre,NO
+Promo cinturón + collar,dupla,categoria:Cinturones|categoria:Collares,,10,2026-12-07 00:00,2026-12-24 23:59,SI,"Promo cinturón + collar: cualquier cinturón + cualquier collar y AHORRAS S/10",img/promos/promo-cinturon-collar.jpg,,diciembre,SI
