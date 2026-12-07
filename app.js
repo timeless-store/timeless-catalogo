@@ -641,9 +641,9 @@ function aplicarPromos(lineas, ahora){
   Object.keys(grupos).forEach(g => {
     let mejor = null;
     grupos[g].forEach(pr => {
-      // Se prueba sobre una copia de las unidades: gana la que más descuenta (en empate, la primera).
+      // Se prueba sobre una copia de las unidades: gana la que más descuenta (en empate, el paquete; si no, la primera).
       const r = correrPromo(pr, unidades.map(u => Object.assign({}, u)));
-      if(r.veces && (!mejor || r.monto > mejor.monto)) mejor = {pr: pr, monto: r.monto};
+      if(r.veces && (!mejor || r.monto > mejor.monto || (r.monto === mejor.monto && pr.tipo === 'paquete'))) mejor = {pr: pr, monto: r.monto};
     });
     if(mejor) aplicar(mejor.pr);
   });
@@ -1400,7 +1400,7 @@ function renderHeroPromo(ahora){
       '<span class="hero-promo-sub">Terminaron el ' + fechaCortaLima(Math.min.apply(null, fines)) + ' · Atento a las próximas</span></a>';
     return;
   }
-  el.innerHTML = '<a class="hero-promo" href="#promos" data-scroll="promos"><span class="hero-promo-titulo">' + esc(cfg.PROMOS_HERO || '🔥 Promos disponibles') + '</span>' +
+  el.innerHTML = '<a class="hero-promo hero-disponibles" href="#promos" data-scroll="promos"><span class="hero-promo-titulo">' + esc(cfg.PROMOS_HERO || '🔥 Promos disponibles 🔥') + '</span>' +
     '<span class="hero-promo-sub">' + (cfg.PROMOS_HERO_SUB ? esc(cfg.PROMOS_HERO_SUB) + ' · ' : '') + (fines.length ? 'Hasta el ' + fechaCortaLima(Math.min.apply(null, fines)) + ' · ' : '') + 'Ver promos →</span></a>';
 }
 

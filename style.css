@@ -1609,3 +1609,14 @@ html.sin-scroll{overflow:hidden;}
 .chip-gratis{display:block;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ok);line-height:1.2;}
 /* En una promo, el botón de zoom va abajo para no chocar con "← volver" */
 #comboBody .zoom-btn{top:auto;bottom:10px;left:10px;right:auto;}
+
+/* "PROMOS DISPONIBLES": en mayúsculas, con degradado, brillo que cruza y resplandor */
+.hero-promo.hero-disponibles{position:relative;overflow:hidden;align-items:center;text-align:center;padding:17px 16px;
+  background:linear-gradient(110deg,#1e3a8a,#2563eb 55%,#7c3aed);border:1px solid rgba(255,255,255,.45);
+  animation:resplandor-promo 1.8s ease-in-out infinite;}
+.hero-disponibles .hero-promo-titulo{font-size:18px;font-weight:900;letter-spacing:.02em;white-space:nowrap;text-transform:uppercase;}
+.hero-disponibles::after{content:"";position:absolute;top:0;bottom:0;left:-60%;width:40%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.35),transparent);animation:brillo-promo 2.8s ease-in-out infinite;}
+@keyframes resplandor-promo{0%,100%{transform:scale(1);box-shadow:0 0 12px rgba(99,102,241,.45);}50%{transform:scale(1.02);box-shadow:0 0 30px rgba(124,58,237,.85);}}
+@keyframes brillo-promo{0%{left:-60%;}60%,100%{left:130%;}}
+@media (prefers-reduced-motion: reduce){ .hero-promo.hero-disponibles,.hero-disponibles::after{animation:none;} .hero-disponibles::after{display:none;} }
