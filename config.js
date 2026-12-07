@@ -229,8 +229,8 @@ const CATALOGO_CONFIG = {
   COMPENSACION_LLEGADA: {
     'Collar Shadow Cross': {llegada: '2026-12-01', hasta: '2026-12-05 23:59'},
     'Collar Gothic Pearls': {llegada: '2026-12-01', hasta: '2026-12-05 23:59'},
-    'Collar Phantom Star': '',
-    'Collar Starboy': '',
+    'Collar Phantom Star': '2026-12-07',
+    'Collar Starboy': '2026-12-07',
   },
 
   // Botón azul del inicio mientras dura el Black Friday (sale cuando no hay combos de promos).
