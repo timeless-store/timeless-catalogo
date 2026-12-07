@@ -1601,3 +1601,11 @@ html.sin-scroll{overflow:hidden;}
 .multi-n{min-width:16px;text-align:center;font-size:16px;font-weight:800;}
 .multi-resumen{margin-top:12px;font-size:14px;color:var(--muted);}
 .multi-resumen b{color:var(--ok);}
+
+/* Promos: aviso del siguiente descuento, cajita de regalo y envío gratis en la opción */
+.aviso-promo{margin-top:10px;padding:9px 12px;border:1px dashed var(--ok);border-radius:10px;font-size:13px;font-weight:700;line-height:1.5;color:var(--ok);}
+.aviso-promo a{color:var(--bone);}
+.regalo-txt{margin-top:4px;font-size:13px;font-weight:700;color:var(--bone);}
+.chip-gratis{display:block;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--ok);line-height:1.2;}
+/* En una promo, el botón de zoom va abajo para no chocar con "← volver" */
+#comboBody .zoom-btn{top:auto;bottom:10px;left:10px;right:auto;}

@@ -528,6 +528,8 @@ function filasAPromos(rows){
     foto: col(r, 'foto'),   // foto del combo (la del Canva), opcional
     grupo: col(r, 'grupo'),                  // promos del mismo grupo: por pedido se aplica UNA sola (la mejor)
     tarjeta: esSi(col(r, 'tarjeta')),        // SI = sale como tarjeta en la sección de promos (los combos siempre)
+    medios: col(r, 'medios').split(';').map(s => s.trim()).filter(Boolean),  // fotos/videos que siguen a la portada
+    ver: col(r, 'ver'),                      // nombre de otra promo que se sugiere dentro de esta
     // "Producto=ruta;Producto2=ruta": si ese producto se agota, se QUITA del combo y
     // la foto cambia a esa ruta (solo para los que Alberto no puede fotografiar de nuevo).
     fotoSiAgota: col(r, 'fotosiagota').split(';').map(s => s.trim()).filter(Boolean).map(s => {
@@ -563,7 +565,7 @@ function coincideAlcance(token, p){
 function enAlcance(pr, p){ return pr.alcance.some(t => coincideAlcance(t, p)); }
 // ¿Esta promo sale como tarjeta en la sección de promos? Los combos de siempre, y las de descuento
 // (tipo minimo / dupla) que lleven Tarjeta = SI en promos.csv.
-const esTarjeta = pr => pr.tipo === 'combo' || (pr.tarjeta && (pr.tipo === 'minimo' || pr.tipo === 'dupla'));
+const esTarjeta = pr => pr.tipo === 'combo' || (pr.tarjeta && (pr.tipo === 'minimo' || pr.tipo === 'dupla' || pr.tipo === 'paquete'));
 const centavos = n => Math.round(n * 100) / 100;
 
 // Corre UNA promo sobre las unidades (las marca como usadas) y dice cuánto descuenta.
@@ -1011,8 +1013,10 @@ function estadoCombo(x, ahora){
   }
   const especiales = x.pr.fotoSiAgota || [];
   let fotoAlt = '';
-  const casilleros = x.pr.alcance.map(token => {
-    const ops = opcionesCasillero(token);
+  const tokens = x.pr.tipo === 'paquete' ? Array(Math.max(1, x.pr.cantidad)).fill(x.pr.alcance.join('/')) : x.pr.alcance;
+  const casilleros = tokens.map(token => {
+    let ops = opcionesCasillero(token);
+    if(x.pr.tipo !== 'combo' && ops.some(p => p.disponible)) ops = ops.filter(p => p.disponible);
     const quitar = ops.filter(p => !p.disponible && especiales.some(f => f.producto === norm(p.nombre)));
     if(!quitar.length || quitar.length === ops.length) return ops;
     const f = especiales.find(f => f.producto === norm(quitar[0].nombre));
@@ -1053,6 +1057,20 @@ const fmtRango = (a, b) => a === b ? fmtPrecio(a) : fmtPrecio(a) + '–' + fmtPr
 // Promos de descuento fijo (tipo minimo / dupla, columna Tarjeta = SI): en vez de un precio total
 // dicen cuánto AHORRAS. Nunca se escribe "-S/5" (la gente lo lee mal).
 const esAhorro = pr => pr.tipo === 'minimo' || pr.tipo === 'dupla';
+// Estas promos meten los productos sueltos al carrito (el descuento lo calcula el carrito).
+const vanSueltos = pr => esAhorro(pr) || pr.tipo === 'paquete';
+// "Añade 1 collar más y ahorras S/5": el siguiente escalón de la promo de cantidad, si conviene.
+function siguienteEscalon(lineas, ahorroActual, ahora){
+  const promos = PROMOS.map((pr, i) => ({pr: pr, i: i})).filter(x => x.pr.tipo === 'minimo' && promoActiva(x.pr, ahora));
+  if(!promos.length) return null;
+  const n = lineas.reduce((a, l) => a + (enAlcance(promos[0].pr, l.p) ? l.cant : 0), 0);
+  const sig = promos.filter(x => x.pr.cantidad > n && x.pr.valor > ahorroActual).sort((a, b) => a.pr.cantidad - b.pr.cantidad)[0];
+  if(!n || !sig) return null;
+  const falta = sig.pr.cantidad - n;
+  return {texto: 'Añade ' + (falta === 1 ? '1 collar más' : falta + ' collares más') +
+            (ahorroActual > 0 ? ' y tu descuento sube a ' + fmtPrecio(sig.pr.valor) + ' en total' : ' y ahorras ' + fmtPrecio(sig.pr.valor)),
+          i: (promos.find(x => esTarjeta(x.pr)) || sig).i};
+}
 // "AHORRAS S/5 con 2 · S/10 con 3 o más": junta las promos de este alcance del mismo grupo.
 function textoAhorro(pr){
   const escalas = PROMOS.filter(q => q.tipo === 'minimo' && q.activa && q.grupo === pr.grupo && q.alcance.join('|') === pr.alcance.join('|'))
@@ -1085,7 +1103,8 @@ function resumenMulti(x, ahora){
   Object.keys(sel).forEach(id => { if(sel[id] > 0 && POR_ID[id]){ n += sel[id]; lineas.push({p: POR_ID[id], cant: sel[id], unit: precioVigente(POR_ID[id], ahora)}); } });
   const r = aplicarPromos(lineas, ahora);
   const bruto = lineas.reduce((a, l) => a + l.unit * l.cant, 0);
-  return {n: n, ahorro: r.total, total: centavos(bruto - r.total)};
+  const sig = siguienteEscalon(lineas, r.total, ahora);
+  return {n: n, ahorro: r.total, total: centavos(bruto - r.total), aviso: sig ? sig.texto : ''};
 }
 function multiHTML(x, st, ahora){
   const sel = multiSel[x.i] = multiSel[x.i] || {};
@@ -1100,9 +1119,10 @@ function multiHTML(x, st, ahora){
   const rs = resumenMulti(x, ahora), min = Math.max(1, x.pr.cantidad);
   return '<div class="combo-paso"><div class="variantes-titulo">Elige tus collares, uno por uno</div>' +
     '<div class="multi-lista">' + filas + '</div>' +
-    '<div class="multi-resumen">' + (rs.n >= min
-      ? 'Llevas ' + rs.n + ' collares · <b>AHORRAS ' + fmtPrecio(rs.ahorro) + '</b> · Total ' + fmtPrecio(rs.total)
-      : (rs.n ? 'Llevas ' + rs.n + ' · elige al menos ' + min + ' para ahorrar' : 'Elige al menos ' + min + ' collares para ahorrar')) + '</div></div>';
+    '<div class="multi-resumen">' + (rs.n
+      ? 'Llevas ' + rs.n + (rs.n === 1 ? ' collar' : ' collares') + (rs.ahorro > 0 ? ' · <b>AHORRAS ' + fmtPrecio(rs.ahorro) + '</b>' : '') + ' · Total ' + fmtPrecio(rs.total)
+      : 'Con ' + min + ' collares o más hay descuento') + '</div>' +
+    (rs.aviso ? '<div class="aviso-promo">🏷 ' + esc(rs.aviso) + '</div>' : '') + '</div>';
 }
 function comboHTML(x, ahora){
   const st = estadoCombo(x, ahora);
@@ -1123,9 +1143,10 @@ function comboHTML(x, ahora){
     '<div class="combo-cuerpo">' +
       '<div class="combo-nombre">' + esc(x.pr.nombre) + '</div>' +
       precioPromoHTML(x, st, ahora, false) +
+      (x.pr.tipo === 'paquete' ? '<div class="regalo-txt">🎁 Con cajita especial de regalo</div>' : '') +
       (st.gratis ? '<div class="envio-gratis">Con envío gratis</div>' : '') +
       (x.pr.hasta ? '<div class="cuenta">Termina en <b class="mono" data-hasta="' + x.pr.hasta + '">' + fmtCuenta(x.pr.hasta - ahora) + '</b></div>' : '') +
-      (st.disponible ? '<span class="btn btn-primario">' + (x.pr.tipo === 'minimo' ? 'Elige tus collares' : (st.casilleros.every(ops => ops.length === 1) ? 'Ver combo' : 'Arma tu combo')) + '</span>' : '<span class="btn" aria-disabled="true">Agotado: mira los otros combos</span>') +
+      (st.disponible ? '<span class="btn btn-primario">' + (x.pr.tipo === 'minimo' || x.pr.tipo === 'paquete' ? 'Elige tus collares' : (st.casilleros.every(ops => ops.length === 1) ? 'Ver combo' : 'Arma tu combo')) + '</span>' : '<span class="btn" aria-disabled="true">Agotado: mira los otros combos</span>') +
     '</div></a>';
 }
 // Todas las fotos y videos de un producto, en una tira que se desliza. Las
@@ -1138,11 +1159,46 @@ function tiraMediosHTML(p){
 }
 function fotoEntradaLista(p){ const e = ENTRADA_POR_ID[p.id]; return e && e.fotos.length ? e.fotos : [FOTO_VACIA]; }
 
+// Tira de fotos y videos que se desliza, con flechas, contador y zoom (ficha y promos).
+// Cada foto va en su caja (con "Cargando…" hasta que esté completa) y cada video con
+// el fondo borroso de su propio cuadro (archivo "-fondo.jpg" al lado del video).
+function galeriaHTML(medios, nombre){
+  const varias = medios.length > 1;
+  return '<div class="galeria"><div class="galeria-pista" id="galPista">' +
+      medios.map((f, i) => esVideo(f)
+        ? '<div class="vid-caja" style="background-image:url(&quot;' + esc(f.replace(/\.(mp4|webm|mov|m4v)$/i, '-fondo.jpg')) + '&quot;)">' +
+          '<video src="' + esc(f) + '#t=0.1" muted playsinline loop preload="metadata" aria-label="Video de ' + esc(nombre) + '"></video></div>'
+        : '<div class="foto-caja"><img src="' + esc(f) + '" alt="' + esc(nombre) + ' — foto ' + (i + 1) + '" draggable="false"></div>').join('') +
+    '</div>' +
+    (varias ? '<button type="button" class="galeria-nav galeria-prev" data-gal="-1" aria-label="Foto anterior">‹</button>' +
+              '<button type="button" class="galeria-nav galeria-next" data-gal="1" aria-label="Foto siguiente">›</button>' +
+              '<div class="galeria-cuenta mono" id="galCuenta">1/' + medios.length + '</div>' : '') +
+    '<button type="button" class="zoom-btn" id="zoomBtn" aria-label="Acercar la foto">+</button>' +
+    '</div>';
+}
+function activarGaleria(total, indice){
+  const pista = document.getElementById('galPista');
+  const cuenta = document.getElementById('galCuenta');
+  if(cuenta) pista.addEventListener('scroll', () => {
+    cuenta.textContent = (Math.round(pista.scrollLeft / pista.clientWidth) + 1) + '/' + total;
+  }, {passive: true});
+  if(indice > 0){
+    pista.scrollLeft = pista.clientWidth * indice;
+    if(cuenta) cuenta.textContent = (indice + 1) + '/' + total;
+  }
+  prepararGaleria(pista);
+}
+
 // "Arma tu combo": se abre en su propia hoja (#/combo/N).
+let comboPintado = null;
 let comboAbierto = null;
 function renderCombo(){
   const ahora = Date.now();
   const body = document.getElementById('comboBody');
+  // La galería usa los mismos "id" que la ficha: solo una de las dos puede estar pintada.
+  const indice = comboPintado === comboAbierto ? indiceGaleria() : 0;
+  comboPintado = comboAbierto;
+  document.getElementById('fichaBody').innerHTML = '';
   const x = combosActivos(ahora).find(c => c.i === comboAbierto);
   if(!x || comboOculto(x, ahora)){
     // Combo que terminó, o que se agotó y está oculto (abierto por un link guardado).
@@ -1152,13 +1208,19 @@ function renderCombo(){
   }
   const st = estadoCombo(x, ahora);
   const falta = st.casilleros.map((ops, s) => st.sel[s] ? '' : (ELIGE[norm(ops[0] ? ops[0].categoria : '')] || 'Elige uno').replace(/^Elige tu /, 'tu ')).filter(Boolean);
+  const portada = st.fotoAlt || x.pr.foto;
+  const medios = portada && x.pr.medios.length ? [portada].concat(x.pr.medios) : [];
+  const otra = x.pr.ver && combosActivos(ahora).find(c => c.pr.nombre === x.pr.ver && !comboOculto(c, ahora));
   body.innerHTML =
     (comboDesdeFicha ? '<button type="button" class="sheet-volver" data-volver aria-label="Volver">← ' + esc(ultimaFichaNombre) + '</button>' : '') +
-    (st.fotoAlt || x.pr.foto ? '<div class="galeria"><img class="combo-portada" src="' + esc(st.fotoAlt || x.pr.foto) + '" alt="' + esc(x.pr.nombre) + '"></div>' : '') +
+    (medios.length ? galeriaHTML(medios, x.pr.nombre)
+      : (portada ? '<div class="galeria"><img class="combo-portada" src="' + esc(portada) + '" alt="' + esc(x.pr.nombre) + '"></div>' : '')) +
     '<div class="sheet-pad">' +
       '<div class="eyebrow">' + esc(cfg.PROMOS_ETIQUETA || 'Promoción') + '</div>' +
       '<h2>' + esc(x.pr.nombre) + '</h2>' +
       '<div class="ficha-precios">' + precioPromoHTML(x, st, ahora, true) + '</div>' +
+      (x.pr.tipo === 'paquete' ? '<div class="regalo-txt">🎁 Cada collar viene en su cajita especial de regalo</div>' : '') +
+      (otra ? '<div class="promo-caja">🏷 <a class="combo-link" href="#/combo/' + otra.i + '">' + esc(otra.pr.texto.match(/^[^:]+/)[0]) + '</a>:' + esc(otra.pr.texto.replace(/^[^:]+:/, '')) + '</div>' : '') +
       (st.disponible && st.quedan ? '<div class="pocos">' + textoQuedan(st.quedan, true) + '</div>' : '') +
       (st.gratis ? '<div class="envio-gratis" style="margin-top:8px">🚚 Con envío gratis</div>' : '') +
       (x.pr.hasta ? '<div class="cuenta ficha-cuenta">Termina en <b class="mono" data-hasta="' + x.pr.hasta + '">' + fmtCuenta(x.pr.hasta - ahora) + '</b></div>' : '') +
@@ -1169,7 +1231,8 @@ function renderCombo(){
           (ops.length > 1
             ? '<div class="chips">' + ops.map(p => '<button type="button" class="chip' + (p.id === st.sel[s] ? ' activo' : '') + (p.disponible ? '' : ' agotado') + '"' +
                 (p.disponible ? '' : ' disabled') + ' data-casillero="' + s + '" data-op="' + esc(p.id) + '">' +
-                esc(nombreCorto(p)) + (p.disponible ? (p.quedan ? ' · ' + textoQuedan(p.quedan, false) : '') : ' · Agotado') + '</button>').join('') + '</div>'
+                esc(nombreCorto(p)) + (p.disponible ? (p.quedan ? ' · ' + textoQuedan(p.quedan, false) : '') : ' · Agotado') +
+                (x.pr.tipo === 'dupla' && p.envioGratis ? '<span class="chip-gratis">Envío gratis</span>' : '') + '</button>').join('') + '</div>'
             : '') +
           (elegido
             ? '<div class="combo-elegido">' + esc(elegido.nombre) + '</div>' + tiraMediosHTML(elegido)
@@ -1180,19 +1243,22 @@ function renderCombo(){
         ? '<p class="nota-chica combo-agotado-txt">Este combo se agotó. ¿Quieres otra pant chain o un collar?</p>' +
           '<button type="button" class="btn btn-primario" data-otros-combos>Ver los otros combos</button>'
         : (x.pr.tipo === 'minimo'
-          ? (() => { const rs = resumenMulti(x, ahora), min = Math.max(1, x.pr.cantidad);
-              return rs.n >= min
-                ? '<button type="button" class="btn btn-primario" data-promo-agregar="' + x.i + '">Agregar ' + rs.n + ' collares · AHORRAS ' + fmtPrecio(rs.ahorro) + '</button>'
-                : '<button type="button" class="btn" disabled>Elige al menos ' + min + ' collares</button>'; })()
+          ? (() => { const rs = resumenMulti(x, ahora);
+              return rs.n
+                ? '<button type="button" class="btn btn-primario" data-promo-agregar="' + x.i + '">Agregar ' + rs.n + (rs.n === 1 ? ' collar · ' + fmtPrecio(rs.total) : ' collares' + (rs.ahorro > 0 ? ' · AHORRAS ' + fmtPrecio(rs.ahorro) : '')) + '</button>'
+                : '<button type="button" class="btn" disabled>Elige tus collares</button>'; })()
           : (st.completo
             ? (esAhorro(x.pr)
               ? '<button type="button" class="btn btn-primario" data-promo-agregar="' + x.i + '">Agregar al carrito · AHORRAS ' + fmtPrecio(x.pr.valor) + '</button>'
-              : '<button type="button" class="btn btn-primario" data-combo-agregar="' + x.i + '">Agregar combo al carrito · ' + fmtPrecio(x.pr.valor) + '</button>')
+              : (x.pr.tipo === 'paquete'
+                ? '<button type="button" class="btn btn-primario" data-promo-agregar="' + x.i + '">Agregar los ' + st.sel.length + ' al carrito · ' + fmtPrecio(x.pr.valor) + '</button>'
+                : '<button type="button" class="btn btn-primario" data-combo-agregar="' + x.i + '">Agregar combo al carrito · ' + fmtPrecio(x.pr.valor) + '</button>'))
             : '<button type="button" class="btn" disabled>Elige ' + esc(falta.join(' y ')) + '</button>'))) +
-      '<p class="nota-chica" style="text-align:center">' + (esAhorro(x.pr)
+      '<p class="nota-chica" style="text-align:center">' + (vanSueltos(x.pr)
         ? 'Los productos entran a tu carrito a su precio y el descuento se aplica solo. Por pedido se aplica una sola promo: la que más te conviene.'
         : 'Entra a tu carrito como un solo ítem, con su precio de promo. ¿Quieres algo más? Agrégalo aparte, a su precio normal.') + '</p>' +
     '</div>';
+  if(medios.length) activarGaleria(medios.length, indice);
 }
 document.getElementById('comboBody').addEventListener('click', e => {
   // Flecha: vuelve a la ficha desde la que se abrió el combo.
@@ -1237,7 +1303,7 @@ document.getElementById('comboBody').addEventListener('click', e => {
     pares.forEach(par => { for(let k = 0; k < par[1]; k++) if(agregar(par[0])) agregados++; });
     if(agregados){
       contar('promo/' + i, 'Agregó promo: ' + pr.nombre);
-      toast('Agregado al carrito: el descuento se aplica solo');
+      toast(agregados > 1 ? 'Agregado al carrito: el descuento se aplica solo' : 'Agregado al carrito');
       multiSel[i] = {};
       const vuela = volarAlCarrito(addp.getBoundingClientRect(), pr.foto || fotoPropia(POR_ID[pares[0][0]]));
       if(vuela){ addp.disabled = true; setTimeout(() => { location.hash = '#/carrito'; }, 500); }
@@ -2296,20 +2362,10 @@ function renderFicha(indice){
   const linea = lineaDe(e);
   const esCinturon = norm(p.categoria) === 'cinturones';
   const guia = (cfg.GUIA_TALLA || []).map(t => '<p>' + esc(t) + '</p>').join('');
+  comboPintado = null;
+  document.getElementById('comboBody').innerHTML = '';
   document.getElementById('fichaBody').innerHTML =
-    '<div class="galeria"><div class="galeria-pista" id="galPista">' +
-      // Cada foto en su caja (con "Cargando…" hasta que esté completa) y cada video
-      // con el fondo borroso de su propio cuadro (archivo "-fondo.jpg" al lado del video).
-      medios.map((f, i) => esVideo(f)
-        ? '<div class="vid-caja" style="background-image:url(&quot;' + esc(f.replace(/\.(mp4|webm|mov|m4v)$/i, '-fondo.jpg')) + '&quot;)">' +
-          '<video src="' + esc(f) + '#t=0.1" muted playsinline loop preload="metadata" aria-label="Video de ' + esc(e.nombre) + '"></video></div>'
-        : '<div class="foto-caja"><img src="' + esc(f) + '" alt="' + esc(e.nombre) + ' — foto ' + (i + 1) + '" draggable="false"></div>').join('') +
-    '</div>' +
-    (varias ? '<button type="button" class="galeria-nav galeria-prev" data-gal="-1" aria-label="Foto anterior">‹</button>' +
-              '<button type="button" class="galeria-nav galeria-next" data-gal="1" aria-label="Foto siguiente">›</button>' +
-              '<div class="galeria-cuenta mono" id="galCuenta">1/' + medios.length + '</div>' : '') +
-    '<button type="button" class="zoom-btn" id="zoomBtn" aria-label="Acercar la foto">+</button>' +
-    '</div>' +
+    galeriaHTML(medios, e.nombre) +
     '<div class="sheet-pad">' +
       '<div class="eyebrow">' + esc(e.categoria) + (e.nuevo && e.disponible ? ' · Nuevo' : '') + '</div>' +
       '<h2>' + esc(titulo) + '</h2>' +
@@ -2366,12 +2422,6 @@ function renderFicha(indice){
       (CON_TALLA.indexOf(norm(p.categoria)) > -1 ? fraseTallaHTML(norm(p.categoria), true) : '') +
     '</div>';
   const pista = document.getElementById('galPista');
-  if(varias){
-    pista.addEventListener('scroll', () => {
-      const i = Math.round(pista.scrollLeft / pista.clientWidth) + 1;
-      document.getElementById('galCuenta').textContent = i + '/' + medios.length;
-    }, {passive:true});
-  }
   // Grupo con fotos de todos juntos (Black/White Spider): el color elegido sigue a la
   // foto que se está viendo, para que nadie pida un color distinto al que miraba.
   if(varias && e.juntos && e.variantes.length > 1){
@@ -2393,11 +2443,7 @@ function renderFicha(indice){
       }, 180);
     }, {passive:true});
   }
-  if(indice > 0){
-    pista.scrollLeft = pista.clientWidth * indice;
-    if(varias) document.getElementById('galCuenta').textContent = (indice + 1) + '/' + medios.length;
-  }
-  prepararGaleria(pista);
+  activarGaleria(medios.length, indice);
 }
 
 /* ---------- Galería de la ficha: carga, videos y zoom ---------- */
@@ -2496,9 +2542,11 @@ function zoomReiniciar(){
   zoom.escala = 1; zoom.x = 0; zoom.y = 0; zoom.caja = null; zoom.pellizco = null; zoom.arrastre = null;
 }
 const distancia = (a, b) => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+['fichaBody', 'comboBody'].forEach(idHoja => {
+const hoja = document.getElementById(idHoja);
 // Celular: pellizco y arrastre con los dedos (eventos táctiles, para poder frenar el
 // deslizamiento de la galería mientras hay zoom).
-document.getElementById('fichaBody').addEventListener('touchstart', e => {
+hoja.addEventListener('touchstart', e => {
   const caja = e.target.closest && e.target.closest('.foto-caja');
   if(!caja) return;
   if(e.touches.length === 2){
@@ -2509,7 +2557,7 @@ document.getElementById('fichaBody').addEventListener('touchstart', e => {
     zoom.arrastre = {x: e.touches[0].clientX, y: e.touches[0].clientY};
   }
 }, {passive: false});
-document.getElementById('fichaBody').addEventListener('touchmove', e => {
+hoja.addEventListener('touchmove', e => {
   if(zoom.pellizco && e.touches.length === 2){
     e.preventDefault();
     zoom.escala = Math.max(1, Math.min(ZOOM_MAX, zoom.pellizco.s * distancia(e.touches[0], e.touches[1]) / zoom.pellizco.d));
@@ -2522,17 +2570,34 @@ document.getElementById('fichaBody').addEventListener('touchmove', e => {
     pintarZoom();
   }
 }, {passive: false});
-document.getElementById('fichaBody').addEventListener('touchend', e => {
+hoja.addEventListener('touchend', e => {
   if(e.touches.length < 2) zoom.pellizco = null;
   if(e.touches.length === 0) zoom.arrastre = null;
   if(zoom.escala <= 1.03 && zoom.caja && !zoom.pellizco){ zoomReiniciar(); actualizarBotonZoom(); }
 });
 // PC: con zoom, la foto se arrastra con el mouse.
-document.getElementById('fichaBody').addEventListener('mousedown', e => {
+hoja.addEventListener('mousedown', e => {
   const caja = e.target.closest('.foto-caja');
   if(!caja || zoom.escala <= 1 || zoom.caja !== caja) return;
   e.preventDefault();
   zoom.arrastre = {x: e.clientX, y: e.clientY};
+});
+// Botón +/−
+hoja.addEventListener('click', e => {
+  if(!e.target.closest('#zoomBtn')) return;
+  if(zoom.escala > 1){ zoomReiniciar(); actualizarBotonZoom(); return; }
+  const c = cajaActual();
+  if(!c || !c.classList.contains('foto-caja')) return;
+  zoom.caja = c; zoom.escala = ZOOM_BOTON; zoom.x = 0; zoom.y = 0;
+  pintarZoom();
+});
+hoja.addEventListener('click', e => {
+  const nav = e.target.closest('[data-gal]');
+  if(!nav) return;
+  const pista = document.getElementById('galPista');
+  zoomReiniciar();
+  pista.scrollBy({left: pista.clientWidth * Number(nav.dataset.gal), behavior:'smooth'});
+});
 });
 window.addEventListener('mousemove', e => {
   if(!zoom.arrastre || e.buttons !== 1) return;
@@ -2541,15 +2606,6 @@ window.addEventListener('mousemove', e => {
   pintarZoom();
 });
 window.addEventListener('mouseup', () => { if(zoom.escala > 1) zoom.arrastre = null; });
-// Botón +/−
-document.getElementById('fichaBody').addEventListener('click', e => {
-  if(!e.target.closest('#zoomBtn')) return;
-  if(zoom.escala > 1){ zoomReiniciar(); actualizarBotonZoom(); return; }
-  const c = cajaActual();
-  if(!c || !c.classList.contains('foto-caja')) return;
-  zoom.caja = c; zoom.escala = ZOOM_BOTON; zoom.x = 0; zoom.y = 0;
-  pintarZoom();
-});
 // Fuera de las fotos no hay zoom: se bloquea el pellizco del navegador (Safari en
 // iPhone no respeta "user-scalable=no") y el doble toque (ver style.css).
 document.addEventListener('gesturestart', e => e.preventDefault());
@@ -2559,13 +2615,6 @@ document.addEventListener('touchmove', e => {
 }, {passive: false});
 
 document.getElementById('fichaBody').addEventListener('click', e => {
-  const nav = e.target.closest('[data-gal]');
-  if(nav){
-    const pista = document.getElementById('galPista');
-    zoomReiniciar();
-    pista.scrollBy({left: pista.clientWidth * Number(nav.dataset.gal), behavior:'smooth'});
-    return;
-  }
   const chip = e.target.closest('[data-variante]');
   if(chip){
     fichaVarId = chip.dataset.variante;
@@ -2791,6 +2840,8 @@ function renderCarrito(){
       ped.promos.map(x => '<div class="promo-linea"><span>🏷 ' + esc(x.promo.nombre) + (x.veces > 1 ? ' ×' + x.veces : '') +
         '</span><span>Ahorraste ' + fmtPrecio(x.monto) + '</span></div>').join('')
     : '';
+  const sig = siguienteEscalon(validas.filter(l => !l.combo), ped.descuento, ahora);
+  const avisoPromo = sig ? '<div class="aviso-promo">🏷 ' + esc(sig.texto) + ' · <a class="combo-link" href="#/combo/' + sig.i + '">Ver collares</a></div>' : '';
 
   // Cómo lo recibe: opcional. Al elegir una opción se abre su detalle (distrito,
   // fecha, datos, a cuánto yapear).
@@ -2812,7 +2863,7 @@ function renderCarrito(){
       '<div class="total"><span>Total aprox.</span><b>' + fmtPrecio(ped.productos + ped.costoEnvio) + '</b></div>'
     : '<div class="total"><span>Total productos</span><b>' + fmtPrecio(ped.productos) + '</b></div>';
 
-  body.innerHTML = '<div class="sheet-pad"><h2>Tu pedido</h2>' + filasHTML + promosHTML + enviosHTML +
+  body.innerHTML = '<div class="sheet-pad"><h2>Tu pedido</h2>' + filasHTML + promosHTML + avisoPromo + enviosHTML +
     '<div class="resumen-total">' + totalAprox + '</div>' +
     (ped.gratis
       ? '<div class="envio-gratis envio-gratis-caja">🚚 Envío gratis aplicado</div>'
