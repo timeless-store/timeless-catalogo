@@ -526,6 +526,8 @@ function filasAPromos(rows){
     activa: esSi(col(r, 'activa')),
     texto: col(r, 'texto'),
     foto: col(r, 'foto'),   // foto del combo (la del Canva), opcional
+    grupo: col(r, 'grupo'),                  // promos del mismo grupo: por pedido se aplica UNA sola (la mejor)
+    tarjeta: esSi(col(r, 'tarjeta')),        // SI = sale como tarjeta en la sección de promos (los combos siempre)
     // "Producto=ruta;Producto2=ruta": si ese producto se agota, se QUITA del combo y
     // la foto cambia a esa ruta (solo para los que Alberto no puede fotografiar de nuevo).
     fotoSiAgota: col(r, 'fotosiagota').split(';').map(s => s.trim()).filter(Boolean).map(s => {
@@ -559,50 +561,96 @@ function coincideAlcance(token, p){
   });
 }
 function enAlcance(pr, p){ return pr.alcance.some(t => coincideAlcance(t, p)); }
+// ¿Esta promo sale como tarjeta en la sección de promos? Los combos de siempre, y las de descuento
+// (tipo minimo / dupla) que lleven Tarjeta = SI en promos.csv.
+const esTarjeta = pr => pr.tipo === 'combo' || (pr.tarjeta && (pr.tipo === 'minimo' || pr.tipo === 'dupla'));
 const centavos = n => Math.round(n * 100) / 100;
 
+// Corre UNA promo sobre las unidades (las marca como usadas) y dice cuánto descuenta.
+function correrPromo(pr, unidades){
+  let veces = 0, monto = 0;
+  if(pr.tipo === 'combo'){
+    for(;;){
+      const tomadas = [];
+      const completo = pr.alcance.every(t => {
+        const u = unidades.find(x => !x.usada && tomadas.indexOf(x) === -1 && coincideAlcance(t, x.p));
+        if(u) tomadas.push(u);
+        return !!u;
+      });
+      if(!completo) break;
+      const normal = tomadas.reduce((a, u) => a + u.precio, 0);
+      if(normal - pr.valor <= 0) break;     // el combo no conviene: no se aplica
+      tomadas.forEach(u => { u.usada = true; });
+      veces++; monto += normal - pr.valor;
+    }
+  } else if(pr.tipo === 'minimo'){
+    // "Con N o más del alcance, AHORRAS S/ Valor" (una sola vez por pedido).
+    const pool = unidades.filter(u => !u.usada && enAlcance(pr, u.p));
+    if(pr.cantidad >= 1 && pool.length >= pr.cantidad){
+      const d = Math.min(pr.valor, pool.reduce((a, u) => a + u.precio, 0));
+      pool.forEach(u => { u.usada = true; });
+      veces = 1; monto = d;
+    }
+  } else if(pr.tipo === 'dupla'){
+    // Una unidad de cada casillero del alcance (ej. un cinturón + un collar): AHORRAS S/ Valor, una vez.
+    const tomadas = [];
+    const completo = pr.alcance.every(t => {
+      const u = unidades.find(x => !x.usada && tomadas.indexOf(x) === -1 && coincideAlcance(t, x.p));
+      if(u) tomadas.push(u);
+      return !!u;
+    });
+    if(completo){
+      const d = Math.min(pr.valor, tomadas.reduce((a, u) => a + u.precio, 0));
+      tomadas.forEach(u => { u.usada = true; });
+      veces = 1; monto = d;
+    }
+  } else if(pr.cantidad >= 1 && (pr.tipo === 'paquete' || pr.tipo === 'descuento')){
+    // Las unidades más caras entran primero al paquete.
+    const pool = unidades.filter(u => !u.usada && enAlcance(pr, u.p)).sort((a, b) => b.precio - a.precio);
+    for(let i = 0; i + pr.cantidad <= pool.length; i += pr.cantidad){
+      const grupo = pool.slice(i, i + pr.cantidad);
+      const normal = grupo.reduce((a, u) => a + u.precio, 0);
+      const d = pr.tipo === 'paquete' ? normal - pr.valor : Math.min(pr.valor, normal);
+      if(d <= 0) continue;
+      grupo.forEach(u => { u.usada = true; });
+      veces++; monto += d;
+    }
+  }
+  return {veces: veces, monto: centavos(monto)};
+}
+
 // Calcula qué promos se aplican a las líneas del carrito y cuánto descuentan.
+// Las promos con el mismo "Grupo" (columna de promos.csv) NO se suman: por pedido se
+// aplica UNA sola de ese grupo, la que más le conviene al cliente (regla de diciembre 2026).
 function aplicarPromos(lineas, ahora){
   const unidades = [];
   lineas.forEach(l => { for(let i = 0; i < l.cant; i++) unidades.push({p: l.p, precio: l.unit, usada: false}); });
   const items = [];
   let total = 0;
+  const aplicar = pr => {
+    const r = correrPromo(pr, unidades);
+    if(r.veces){ items.push({promo: pr, veces: r.veces, monto: r.monto}); total += r.monto; }
+  };
+  const grupos = {};
   PROMOS.filter(pr => promoActiva(pr, ahora)).forEach(pr => {
-    let veces = 0, monto = 0;
-    if(pr.tipo === 'combo'){
-      for(;;){
-        const tomadas = [];
-        const completo = pr.alcance.every(t => {
-          const u = unidades.find(x => !x.usada && tomadas.indexOf(x) === -1 && coincideAlcance(t, x.p));
-          if(u) tomadas.push(u);
-          return !!u;
-        });
-        if(!completo) break;
-        const normal = tomadas.reduce((a, u) => a + u.precio, 0);
-        if(normal - pr.valor <= 0) break;     // el combo no conviene: no se aplica
-        tomadas.forEach(u => { u.usada = true; });
-        veces++; monto += normal - pr.valor;
-      }
-    } else if(pr.cantidad >= 1 && (pr.tipo === 'paquete' || pr.tipo === 'descuento')){
-      // Las unidades más caras entran primero al paquete.
-      const pool = unidades.filter(u => !u.usada && enAlcance(pr, u.p)).sort((a, b) => b.precio - a.precio);
-      for(let i = 0; i + pr.cantidad <= pool.length; i += pr.cantidad){
-        const grupo = pool.slice(i, i + pr.cantidad);
-        const normal = grupo.reduce((a, u) => a + u.precio, 0);
-        const d = pr.tipo === 'paquete' ? normal - pr.valor : Math.min(pr.valor, normal);
-        if(d <= 0) continue;
-        grupo.forEach(u => { u.usada = true; });
-        veces++; monto += d;
-      }
-    }
-    if(veces){ items.push({promo: pr, veces: veces, monto: centavos(monto)}); total += monto; }
+    if(pr.grupo) (grupos[pr.grupo] = grupos[pr.grupo] || []).push(pr);
+    else aplicar(pr);
+  });
+  Object.keys(grupos).forEach(g => {
+    let mejor = null;
+    grupos[g].forEach(pr => {
+      // Se prueba sobre una copia de las unidades: gana la que más descuenta (en empate, la primera).
+      const r = correrPromo(pr, unidades.map(u => Object.assign({}, u)));
+      if(r.veces && (!mejor || r.monto > mejor.monto)) mejor = {pr: pr, monto: r.monto};
+    });
+    if(mejor) aplicar(mejor.pr);
   });
   return {items: items, total: centavos(total)};
 }
 // Textos de promo que se muestran en la ficha de un producto.
 function promosDe(p, ahora){
   return PROMOS.map((pr, i) => ({pr: pr, i: i})).filter(x => x.pr.texto && promoActiva(x.pr, ahora) && enAlcance(x.pr, p))
-    .map(x => ({texto: x.pr.texto, i: x.i, combo: x.pr.tipo === 'combo'}));
+    .map(x => ({texto: x.pr.texto, i: x.i, combo: esTarjeta(x.pr)}));
 }
 
 /* ---------- Estadísticas (GoatCounter) ----------
@@ -901,7 +949,7 @@ function fechaCortaLima(ms){
   return d.getUTCDate() + ' de ' + MESES[d.getUTCMonth()];
 }
 function combosActivos(ahora){
-  return PROMOS.map((pr, i) => ({pr: pr, i: i})).filter(x => x.pr.tipo === 'combo' && promoActiva(x.pr, ahora));
+  return PROMOS.map((pr, i) => ({pr: pr, i: i})).filter(x => esTarjeta(x.pr) && promoActiva(x.pr, ahora));
 }
 // REGLA de Alberto: cuando una promo termina, la cuenta se queda en 00:00:00 unos
 // minutos (ya sin precio de promo: "Promo terminada") y recién después desaparece
@@ -921,7 +969,7 @@ function comboOculto(x, ahora){
   return !!cfg.PROMOS_OCULTAR_AGOTADOS && promoActiva(x.pr, ahora) && !estadoCombo(x, ahora).disponible;
 }
 function combosVisibles(ahora){
-  return PROMOS.map((pr, i) => ({pr: pr, i: i})).filter(x => x.pr.tipo === 'combo' && promoVisible(x.pr, ahora) && !comboOculto(x, ahora));
+  return PROMOS.map((pr, i) => ({pr: pr, i: i})).filter(x => esTarjeta(x.pr) && promoVisible(x.pr, ahora) && !comboOculto(x, ahora));
 }
 // Productos que entran en un casillero, en el orden en que están escritos.
 function opcionesCasillero(token){
@@ -954,6 +1002,13 @@ function estadoCombo(x, ahora){
   // Productos de "FotoSiAgota" (en promos.csv): si se agotan se QUITAN del combo (no se
   // muestran como "Agotado") y la portada cambia a la foto alterna. Los demás
   // productos agotados se quedan visibles como "Agotado". Nunca se vacía un casillero.
+  // "Con N o más del alcance, AHORRAS S/X" (collares): no hay casilleros; se arma una lista de
+  // productos con cantidades (multiSel). Se puede armar si hay al menos N disponibles.
+  if(x.pr.tipo === 'minimo'){
+    const todos = opcionesCasillero(x.pr.alcance.join('/'));
+    return {casilleros: [todos], sel: [], completo: true, fotoAlt: '', normal: 0, gratis: false, quedan: 0,
+            disponible: todos.filter(p => p.disponible).length >= Math.max(1, x.pr.cantidad)};
+  }
   const especiales = x.pr.fotoSiAgota || [];
   let fotoAlt = '';
   const casilleros = x.pr.alcance.map(token => {
@@ -995,6 +1050,60 @@ function rangoNormal(st, ahora){
   return {min: min, max: max};
 }
 const fmtRango = (a, b) => a === b ? fmtPrecio(a) : fmtPrecio(a) + '–' + fmtPrecio(b).replace('S/', '');
+// Promos de descuento fijo (tipo minimo / dupla, columna Tarjeta = SI): en vez de un precio total
+// dicen cuánto AHORRAS. Nunca se escribe "-S/5" (la gente lo lee mal).
+const esAhorro = pr => pr.tipo === 'minimo' || pr.tipo === 'dupla';
+// "AHORRAS S/5 con 2 · S/10 con 3 o más": junta las promos de este alcance del mismo grupo.
+function textoAhorro(pr){
+  const escalas = PROMOS.filter(q => q.tipo === 'minimo' && q.activa && q.grupo === pr.grupo && q.alcance.join('|') === pr.alcance.join('|'))
+    .sort((a, b) => a.cantidad - b.cantidad);
+  if(!escalas.length) return 'AHORRAS ' + fmtPrecio(pr.valor);
+  return 'AHORRAS ' + escalas.map((q, i) => fmtPrecio(q.valor) + ' con ' + q.cantidad + (i === escalas.length - 1 && escalas.length > 1 ? ' o más' : '')).join(' · ');
+}
+function precioPromoHTML(x, st, ahora, ficha){
+  const pr = x.pr;
+  if(pr.tipo === 'minimo') return '<div class="precios"><span class="ahorro-txt">' + esc(textoAhorro(pr)) + '</span></div>';
+  if(pr.tipo === 'dupla'){
+    const rn = rangoNormal(st, ahora);
+    // Si todas las opciones cuestan lo mismo, se muestra el precio final (ej. collar Duki + anillos = S/65).
+    if(rn.min === rn.max && rn.min > pr.valor)
+      return '<div class="precios"><span class="precio-antes">' + fmtPrecio(rn.min) + '</span><span class="precio-oferta combo-precio">' + fmtPrecio(rn.min - pr.valor) + '</span></div>' +
+             '<div class="ahorro-txt">AHORRAS ' + fmtPrecio(pr.valor) + '</div>';
+    return '<div class="precios"><span class="ahorro-txt">AHORRAS ' + fmtPrecio(pr.valor) + '</span></div>';
+  }
+  if(ficha) return '<div class="precios"><span class="precio-oferta">' + fmtPrecio(pr.valor) + '</span>' +
+    (st.completo && st.normal > pr.valor ? '<span class="precio-antes">' + fmtPrecio(st.normal) + '</span>' : '') + '</div>';
+  const rn = rangoNormal(st, ahora);
+  return '<div class="precios">' + (rn.max > pr.valor ? '<span class="precio-antes">' + fmtRango(rn.min, rn.max) + '</span>' : '') +
+    '<span class="precio-oferta combo-precio">' + fmtPrecio(pr.valor) + '</span></div>';
+}
+// Lista para armar la promo de collares: cada collar con su "−  N  +". Cantidades por promo.
+const multiSel = {};   // índice de la promo en PROMOS -> {id de producto: cantidad}
+function resumenMulti(x, ahora){
+  const sel = multiSel[x.i] || {}, lineas = [];
+  let n = 0;
+  Object.keys(sel).forEach(id => { if(sel[id] > 0 && POR_ID[id]){ n += sel[id]; lineas.push({p: POR_ID[id], cant: sel[id], unit: precioVigente(POR_ID[id], ahora)}); } });
+  const r = aplicarPromos(lineas, ahora);
+  const bruto = lineas.reduce((a, l) => a + l.unit * l.cant, 0);
+  return {n: n, ahorro: r.total, total: centavos(bruto - r.total)};
+}
+function multiHTML(x, st, ahora){
+  const sel = multiSel[x.i] = multiSel[x.i] || {};
+  const filas = st.casilleros[0].filter(p => p.disponible).map(p => {
+    const q = sel[p.id] || 0;
+    return '<div class="multi-fila"><img loading="lazy" src="' + esc(fotoPropia(p)) + '" alt="' + esc(p.nombre) + '">' +
+      '<div class="multi-info"><div class="multi-nombre">' + esc(nombreCorto(p)) + '</div><div class="multi-precio">' + fmtPrecio(precioVigente(p, ahora)) + '</div></div>' +
+      '<div class="multi-cant"><button type="button" class="multi-btn" data-multi="-1" data-id="' + esc(p.id) + '" aria-label="Quitar uno"' + (q ? '' : ' disabled') + '>−</button>' +
+      '<span class="multi-n mono">' + q + '</span>' +
+      '<button type="button" class="multi-btn" data-multi="1" data-id="' + esc(p.id) + '" aria-label="Agregar uno"' + (q >= 6 ? ' disabled' : '') + '>+</button></div></div>';
+  }).join('');
+  const rs = resumenMulti(x, ahora), min = Math.max(1, x.pr.cantidad);
+  return '<div class="combo-paso"><div class="variantes-titulo">Elige tus collares, uno por uno</div>' +
+    '<div class="multi-lista">' + filas + '</div>' +
+    '<div class="multi-resumen">' + (rs.n >= min
+      ? 'Llevas ' + rs.n + ' collares · <b>AHORRAS ' + fmtPrecio(rs.ahorro) + '</b> · Total ' + fmtPrecio(rs.total)
+      : (rs.n ? 'Llevas ' + rs.n + ' · elige al menos ' + min + ' para ahorrar' : 'Elige al menos ' + min + ' collares para ahorrar')) + '</div></div>';
+}
 function comboHTML(x, ahora){
   const st = estadoCombo(x, ahora);
   const foto = st.fotoAlt || x.pr.foto || fotoPropia((st.casilleros[0] || [])[0]);
@@ -1013,11 +1122,10 @@ function comboHTML(x, ahora){
       (st.disponible ? (st.quedan ? '<div class="tags"><span class="tag tag-pocos">' + textoQuedan(st.quedan, false) + '</span></div>' : '') : '<div class="tags"><span class="tag tag-agotado">Agotado</span></div>') + '</div>' +
     '<div class="combo-cuerpo">' +
       '<div class="combo-nombre">' + esc(x.pr.nombre) + '</div>' +
-      '<div class="precios">' + (rn.max > x.pr.valor ? '<span class="precio-antes">' + fmtRango(rn.min, rn.max) + '</span>' : '') +
-        '<span class="precio-oferta combo-precio">' + fmtPrecio(x.pr.valor) + '</span></div>' +
+      precioPromoHTML(x, st, ahora, false) +
       (st.gratis ? '<div class="envio-gratis">Con envío gratis</div>' : '') +
       (x.pr.hasta ? '<div class="cuenta">Termina en <b class="mono" data-hasta="' + x.pr.hasta + '">' + fmtCuenta(x.pr.hasta - ahora) + '</b></div>' : '') +
-      (st.disponible ? '<span class="btn btn-primario">' + (st.casilleros.every(ops => ops.length === 1) ? 'Ver combo' : 'Arma tu combo') + '</span>' : '<span class="btn" aria-disabled="true">Agotado: mira los otros combos</span>') +
+      (st.disponible ? '<span class="btn btn-primario">' + (x.pr.tipo === 'minimo' ? 'Elige tus collares' : (st.casilleros.every(ops => ops.length === 1) ? 'Ver combo' : 'Arma tu combo')) + '</span>' : '<span class="btn" aria-disabled="true">Agotado: mira los otros combos</span>') +
     '</div></a>';
 }
 // Todas las fotos y videos de un producto, en una tira que se desliza. Las
@@ -1050,12 +1158,11 @@ function renderCombo(){
     '<div class="sheet-pad">' +
       '<div class="eyebrow">' + esc(cfg.PROMOS_ETIQUETA || 'Promoción') + '</div>' +
       '<h2>' + esc(x.pr.nombre) + '</h2>' +
-      '<div class="ficha-precios"><div class="precios"><span class="precio-oferta">' + fmtPrecio(x.pr.valor) + '</span>' +
-        (st.completo && st.normal > x.pr.valor ? '<span class="precio-antes">' + fmtPrecio(st.normal) + '</span>' : '') + '</div></div>' +
+      '<div class="ficha-precios">' + precioPromoHTML(x, st, ahora, true) + '</div>' +
       (st.disponible && st.quedan ? '<div class="pocos">' + textoQuedan(st.quedan, true) + '</div>' : '') +
       (st.gratis ? '<div class="envio-gratis" style="margin-top:8px">🚚 Con envío gratis</div>' : '') +
       (x.pr.hasta ? '<div class="cuenta ficha-cuenta">Termina en <b class="mono" data-hasta="' + x.pr.hasta + '">' + fmtCuenta(x.pr.hasta - ahora) + '</b></div>' : '') +
-      st.casilleros.map((ops, s) => {
+      (x.pr.tipo === 'minimo' ? multiHTML(x, st, ahora) : st.casilleros.map((ops, s) => {
         const elegido = POR_ID[st.sel[s]];
         const titulo = ops.length > 1 ? (ELIGE[norm(ops[0] ? ops[0].categoria : '')] || 'Elige uno') : 'Incluye';
         return '<div class="combo-paso"><div class="variantes-titulo">' + (s + 1) + '. ' + esc(titulo) + '</div>' +
@@ -1068,14 +1175,23 @@ function renderCombo(){
             ? '<div class="combo-elegido">' + esc(elegido.nombre) + '</div>' + tiraMediosHTML(elegido)
             : (ops.length > 1 ? '<p class="nota-chica">Toca uno para ver todas sus fotos.</p>' : '')) +
           '</div>';
-      }).join('') +
+      }).join('')) +
       (!st.disponible
         ? '<p class="nota-chica combo-agotado-txt">Este combo se agotó. ¿Quieres otra pant chain o un collar?</p>' +
           '<button type="button" class="btn btn-primario" data-otros-combos>Ver los otros combos</button>'
-        : (st.completo
-          ? '<button type="button" class="btn btn-primario" data-combo-agregar="' + x.i + '">Agregar combo al carrito · ' + fmtPrecio(x.pr.valor) + '</button>'
-          : '<button type="button" class="btn" disabled>Elige ' + esc(falta.join(' y ')) + '</button>')) +
-      '<p class="nota-chica" style="text-align:center">Entra a tu carrito como un solo ítem, con su precio de promo. ¿Quieres algo más? Agrégalo aparte, a su precio normal.</p>' +
+        : (x.pr.tipo === 'minimo'
+          ? (() => { const rs = resumenMulti(x, ahora), min = Math.max(1, x.pr.cantidad);
+              return rs.n >= min
+                ? '<button type="button" class="btn btn-primario" data-promo-agregar="' + x.i + '">Agregar ' + rs.n + ' collares · AHORRAS ' + fmtPrecio(rs.ahorro) + '</button>'
+                : '<button type="button" class="btn" disabled>Elige al menos ' + min + ' collares</button>'; })()
+          : (st.completo
+            ? (esAhorro(x.pr)
+              ? '<button type="button" class="btn btn-primario" data-promo-agregar="' + x.i + '">Agregar al carrito · AHORRAS ' + fmtPrecio(x.pr.valor) + '</button>'
+              : '<button type="button" class="btn btn-primario" data-combo-agregar="' + x.i + '">Agregar combo al carrito · ' + fmtPrecio(x.pr.valor) + '</button>')
+            : '<button type="button" class="btn" disabled>Elige ' + esc(falta.join(' y ')) + '</button>'))) +
+      '<p class="nota-chica" style="text-align:center">' + (esAhorro(x.pr)
+        ? 'Los productos entran a tu carrito a su precio y el descuento se aplica solo. Por pedido se aplica una sola promo: la que más te conviene.'
+        : 'Entra a tu carrito como un solo ítem, con su precio de promo. ¿Quieres algo más? Agrégalo aparte, a su precio normal.') + '</p>' +
     '</div>';
 }
 document.getElementById('comboBody').addEventListener('click', e => {
@@ -1094,6 +1210,39 @@ document.getElementById('comboBody').addEventListener('click', e => {
     const top = sheet.scrollTop;
     renderCombo();
     sheet.scrollTop = top;
+    return;
+  }
+  // Promo de collares: "−  N  +" de cada collar.
+  const mu = e.target.closest('[data-multi]');
+  if(mu && comboAbierto !== null){
+    const s = multiSel[comboAbierto] = multiSel[comboAbierto] || {}, id = mu.dataset.id;
+    s[id] = Math.max(0, Math.min(6, (s[id] || 0) + Number(mu.dataset.multi)));
+    const sheet = document.querySelector('#comboOverlay .sheet');
+    const top = sheet.scrollTop;
+    renderCombo();
+    sheet.scrollTop = top;
+    return;
+  }
+  // Promos de descuento (collares, cinturón + collar, collar Duki + anillos): los productos entran
+  // al carrito sueltos, a su precio, y el descuento lo calcula el carrito.
+  const addp = e.target.closest('[data-promo-agregar]');
+  if(addp){
+    const i = Number(addp.dataset.promoAgregar), pr = PROMOS[i];
+    if(!pr || !promoActiva(pr, Date.now())) return;
+    const pares = pr.tipo === 'minimo'
+      ? Object.keys(multiSel[i] || {}).filter(id => multiSel[i][id] > 0).map(id => [id, multiSel[i][id]])
+      : (comboSel[i] || []).filter(Boolean).map(id => [id, 1]);
+    if(!pares.length || !pares.every(par => sePuedePedir(POR_ID[par[0]]))) return;
+    let agregados = 0;
+    pares.forEach(par => { for(let k = 0; k < par[1]; k++) if(agregar(par[0])) agregados++; });
+    if(agregados){
+      contar('promo/' + i, 'Agregó promo: ' + pr.nombre);
+      toast('Agregado al carrito: el descuento se aplica solo');
+      multiSel[i] = {};
+      const vuela = volarAlCarrito(addp.getBoundingClientRect(), pr.foto || fotoPropia(POR_ID[pares[0][0]]));
+      if(vuela){ addp.disabled = true; setTimeout(() => { location.hash = '#/carrito'; }, 500); }
+      else location.hash = '#/carrito';
+    }
     return;
   }
   const add = e.target.closest('[data-combo-agregar]');
@@ -2058,7 +2207,7 @@ function textoPedido(){
         (l.cant > 1 ? ' c/u' : '') + (l.oferta ? ' (oferta)' : '')).join('\n');
   if(ped.promos.length){
     t += '\n\nPromos aplicadas:\n' + ped.promos.map(x => '• ' + x.promo.nombre +
-      (x.veces > 1 ? ' (×' + x.veces + ')' : '') + ': −' + fmtPrecio(x.monto)).join('\n');
+      (x.veces > 1 ? ' (×' + x.veces + ')' : '') + ' — ahorro ' + fmtPrecio(x.monto)).join('\n');
   }
   t += '\n\nTotal productos: ' + fmtPrecio(ped.productos);
   const id = ped.envio ? ped.envio.id : '';
@@ -2184,8 +2333,8 @@ function renderFicha(indice){
       (p.disponible ? cuentaHTML(p, ahora, 'ficha-cuenta') : '') +
       (p.envioGratis ? '<div class="envio-gratis" style="margin-top:8px">🚚 Envío gratis llevando este producto</div>' : '') +
       // La palabra "Combo" es un enlace a la hoja del combo (con flecha para volver aquí).
-      (promos.length ? '<div class="promo-caja">' + promos.map(x => '<div>🏷 ' + (x.combo && /^Combo:/i.test(x.texto)
-        ? '<a class="combo-link" href="#/combo/' + x.i + '">Combo</a>:' + esc(x.texto.replace(/^Combo:/i, ''))
+      (promos.length ? '<div class="promo-caja">' + promos.map(x => '<div>🏷 ' + (x.combo && /^(Combo|Promo[^:]*):/i.test(x.texto)
+        ? '<a class="combo-link" href="#/combo/' + x.i + '">' + esc(x.texto.match(/^[^:]+/)[0]) + '</a>:' + esc(x.texto.replace(/^[^:]+:/, ''))
         : esc(x.texto)) + '</div>').join('') + '</div>' : '') +
       '<dl class="datos">' +
         dato('Descripción y medidas', p.descripcion) +
@@ -2640,7 +2789,7 @@ function renderCarrito(){
   const promosHTML = ped.promos.length
     ? '<div class="fila-total"><span>Subtotal</span><span>' + fmtPrecio(ped.subtotal) + '</span></div>' +
       ped.promos.map(x => '<div class="promo-linea"><span>🏷 ' + esc(x.promo.nombre) + (x.veces > 1 ? ' ×' + x.veces : '') +
-        '</span><span>−' + fmtPrecio(x.monto) + '</span></div>').join('')
+        '</span><span>Ahorraste ' + fmtPrecio(x.monto) + '</span></div>').join('')
     : '';
 
   // Cómo lo recibe: opcional. Al elegir una opción se abre su detalle (distrito,
