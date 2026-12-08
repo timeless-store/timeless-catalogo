@@ -229,8 +229,8 @@ const CATALOGO_CONFIG = {
   COMPENSACION_LLEGADA: {
     'Collar Shadow Cross': {llegada: '2026-12-01', hasta: '2026-12-05 23:59'},
     'Collar Gothic Pearls': {llegada: '2026-12-01', hasta: '2026-12-05 23:59'},
-    'Collar Phantom Star': {llegada: '2026-12-06', hasta: '2026-12-09 23:59'},
-    'Collar Starboy': {llegada: '2026-12-06', hasta: '2026-12-09 23:59'},
+    'Collar Phantom Star': {llegada: '2026-12-06', hasta: '2026-12-10 23:59'},
+    'Collar Starboy': {llegada: '2026-12-06', hasta: '2026-12-10 23:59'},
   },
 
   // Botón azul del inicio mientras dura el Black Friday (sale cuando no hay combos de promos).
@@ -251,6 +251,9 @@ const CATALOGO_CONFIG = {
   // Etiqueta roja temporal sobre un producto, solo entre sus fechas (hora de Lima).
   // Ejemplo: 'Cinturón Dark Knight': {texto: 'ÚLTIMO DÍA', desde: 'AAAA-MM-DD HH:MM', hasta: 'AAAA-MM-DD HH:MM'}
   ETIQUETAS_TEMP: {
+    // Último día del precio Black Friday de los dos collares nuevos (Alberto, 7-dic).
+    'Collar Phantom Star': {texto: 'ÚLTIMO DÍA', desde: '2026-12-10 00:00', hasta: '2026-12-10 23:59'},
+    'Collar Starboy': {texto: 'ÚLTIMO DÍA', desde: '2026-12-10 00:00', hasta: '2026-12-10 23:59'},
     // Volvieron las pant chains (llegaron el lunes 23-nov). Hasta antes del Black Friday para todos.
     'Pant Chain Skeleton': {texto: 'VOLVIÓ', desde: '2026-11-23 00:00', hasta: '2026-11-27 00:00'},
     'Pant Chain Spiderboy': {texto: 'VOLVIÓ', desde: '2026-11-23 00:00', hasta: '2026-11-27 00:00'},
