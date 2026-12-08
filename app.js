@@ -486,6 +486,11 @@ function fmtCuenta(ms){
   return (d > 0 ? d + 'd ' : '') + hms;
 }
 
+// Precio en la fila de una promo: si está rebajado, el de antes tachado y el de ahora en rojo.
+function precioFilaHTML(p, ahora){
+  const o = ofertaDe(p, ahora);
+  return o ? '<s class="multi-antes">' + fmtPrecio(p.precio) + '</s> <b class="multi-oferta">' + fmtPrecio(o.precio) + '</b>' : fmtPrecio(p.precio);
+}
 function preciosHTML(p, ahora){
   const o = ofertaDe(p, ahora);
   if(o){
@@ -1112,7 +1117,7 @@ function multiHTML(x, st, ahora){
   const filas = st.casilleros[0].filter(p => p.disponible).map(p => {
     const q = sel[p.id] || 0;
     return '<div class="multi-fila"><img loading="lazy" src="' + esc(fotoPropia(p)) + '" alt="' + esc(p.nombre) + '">' +
-      '<div class="multi-info"><div class="multi-nombre">' + esc(nombreCorto(p)) + '</div><div class="multi-precio">' + fmtPrecio(precioVigente(p, ahora)) + '</div></div>' +
+      '<div class="multi-info"><div class="multi-nombre">' + esc(nombreCorto(p)) + '</div><div class="multi-precio">' + precioFilaHTML(p, ahora) + '</div></div>' +
       '<div class="multi-cant"><button type="button" class="multi-btn" data-multi="-1" data-id="' + esc(p.id) + '" aria-label="Quitar uno"' + (q ? '' : ' disabled') + '>−</button>' +
       '<span class="multi-n mono">' + q + '</span>' +
       '<button type="button" class="multi-btn" data-multi="1" data-id="' + esc(p.id) + '" aria-label="Agregar uno"' + (q >= 6 ? ' disabled' : '') + '>+</button></div></div>';

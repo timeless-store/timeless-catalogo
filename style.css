@@ -1595,6 +1595,8 @@ html.sin-scroll{overflow:hidden;}
 .multi-info{flex:1;min-width:0;}
 .multi-nombre{font-size:14px;font-weight:700;line-height:1.3;}
 .multi-precio{font-size:13px;color:var(--muted);}
+.multi-antes{opacity:.8;}
+.multi-oferta{color:#ef4444;font-size:16px;font-weight:800;margin-left:4px;}
 .multi-cant{display:flex;align-items:center;gap:10px;flex:none;}
 .multi-btn{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--chip);color:var(--bone);font-size:20px;font-weight:700;line-height:1;cursor:pointer;}
 .multi-btn:disabled{opacity:.35;cursor:default;}
