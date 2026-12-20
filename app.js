@@ -293,7 +293,10 @@ function aplicarEstado(productos, filas){
       return;   // se queda con lo que dice productos.csv
     }
     // Si junta varias filas (el par de anillos), se vende completo: manda la peor.
-    const est = suyas.reduce((a, f) => RANGO_ESTADO[f.estado] > RANGO_ESTADO[a] ? f.estado : a, 'en stock');
+    let est = suyas.reduce((a, f) => RANGO_ESTADO[f.estado] > RANGO_ESTADO[a] ? f.estado : a, 'en stock');
+    // Recién lanzado (LANZAMIENTOS): durante 2 días vale aunque la lista aún diga "restock en camino".
+    const lz = lanzamientoDe(p.nombre);
+    if(est === 'restock en camino' && lz && Date.now() >= lz.desde && Date.now() < lz.desde + 2 * 86400000) est = 'en stock';
     if(!(p.proximamente && p.visibleSi)){
       p.disponible = est === 'en stock' || est === 'quedan pocos';
       p.pocos = est === 'quedan pocos';
@@ -563,7 +566,7 @@ function coincideAlcance(token, p){
   return String(token).split('/').some(alt => {
     const t = norm(alt);
     if(!t) return false;
-    if(t.indexOf('categoria:') === 0) return norm(p.categoria) === t.slice(10).trim();
+    if(t.indexOf('categoria:') === 0) return norm(p.categoria) === t.slice(10).trim() && (cfg.PROMOS_EXCLUIR || []).indexOf(p.nombre) === -1;
     return norm(p.nombre) === t || (!!p.grupo && norm(p.grupo) === t);
   });
 }
