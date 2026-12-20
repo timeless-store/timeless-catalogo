@@ -1482,7 +1482,7 @@ html.sin-scroll{overflow:hidden;}
 }
 
 .prod-vuelve{margin-top:6px;font-size:12px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:#ff4d4d;}
-.prod-vuelve b{display:block;margin-top:2px;font-size:20px;font-weight:900;letter-spacing:.04em;color:#ff3b3b;text-shadow:0 0 10px rgba(255,40,40,.55);}
+.prod-vuelve b{display:block;margin-top:2px;font-family:inherit;font-variant-numeric:tabular-nums;font-size:18px;font-weight:800;letter-spacing:.02em;color:#ff3b3b;text-shadow:0 0 10px rgba(255,40,40,.55);}
 .hero-chips li.chip-destacado{background:#dc2626;border-color:#dc2626;color:#fff;font-weight:800;box-shadow:0 0 16px rgba(220,38,38,.6);}
 
 /* Aviso NEW DROP del inicio y guía de talla de cinturones */

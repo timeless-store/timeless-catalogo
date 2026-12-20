@@ -145,10 +145,10 @@ function textoSale(ms, verbo){
   const hoy = new Date(Date.now() - 5 * 3600 * 1000);
   const esHoy = hoy.getUTCFullYear() === d.getUTCFullYear() && hoy.getUTCMonth() === d.getUTCMonth() && hoy.getUTCDate() === d.getUTCDate();
   const dia = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getUTCDay()];
-  return (verbo || 'Sale') + ' ' + (esHoy ? 'hoy' : (verbo ? 'el ' + dia + ' ' + d.getUTCDate() : 'el ' + d.getUTCDate() + ' de ' + MESES[d.getUTCMonth()])) + ' a las ' + hora;
+  return (verbo || 'Sale') + ' ' + (esHoy ? 'hoy' : (verbo ? dia + ' ' + d.getUTCDate() : 'el ' + d.getUTCDate() + ' de ' + MESES[d.getUTCMonth()])) + ' a las ' + hora;
 }
 // "Vuelve" para un producto que regresa (etiqueta VOLVIÓ), "Sale" para uno nuevo.
-function verboDe(nombre){ const l = lanzamientoDe(nombre); return l && l.etiqueta === 'VOLVIÓ' ? 'Vuelve' : 'Sale'; }
+function verboDe(nombre){ const l = lanzamientoDe(nombre); return l && l.etiqueta === 'VOLVIÓ' ? 'Drop:' : 'Sale'; }
 function parseFechaLima(s){
   s = String(s == null ? '' : s).trim();
   if(!s) return null;
@@ -946,7 +946,7 @@ function tarjetaHTML(e, ahora){
     '<div class="prod-info">' + etiquetasHTML(e) + '<div class="prod-nombre">' + esc(e.nombre) + '</div>' + opciones +
     preciosHTML(p, ahora) +
     (e.lanzamiento ? '<div class="prod-vuelve">' + esc(textoSale(e.lanzamiento, verboDe(p.nombre))) +
-      '<b class="mono" data-hasta="' + e.lanzamiento + '">' + fmtCuenta(e.lanzamiento - ahora) + '</b></div>' : '') +
+      '<b class="cuenta-drop" data-hasta="' + e.lanzamiento + '">' + fmtCuenta(e.lanzamiento - ahora) + '</b></div>' : '') +
     // El envío gratis se muestra también en agotados: así se sabe que vuelve con envío gratis.
     (p.envioGratis ? '<div class="envio-gratis">Envío gratis</div>' : '') +
     (e.disponible ? cuentaHTML(p, ahora) : '') +
