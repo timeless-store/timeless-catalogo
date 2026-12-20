@@ -250,11 +250,11 @@ const CATALOGO_CONFIG = {
   // Hasta "hasta" lleva la etiqueta NEW DROP (vacío = 7 días).
   LANZAMIENTOS: {
     // Volvió el Collar Chrome Hearts (plan de Marketing, 20-dic): sale el lunes 21 a las 6 pm.
-    'Collar Chrome Hearts': {desde: '2026-12-21 18:00', hasta: '2026-12-27 23:59', etiqueta: 'VOLVIÓ'},
+    'Collar Chrome Hearts': {desde: '2026-12-21 18:00', hasta: '2026-12-27 23:59', etiqueta: 'VOLVIÓ', claro: true},
   },
 
   // Productos a precio fijo: no entran en las promos que van por categoría (collares, cinturón + collar).
-  PROMOS_EXCLUIR: ['Collar Chrome Hearts'],
+  PROMOS_EXCLUIR: [],   // (Chrome Hearts entra a las promos por decisión de Alberto, 20-dic)
 
   // Etiqueta roja temporal sobre un producto, solo entre sus fechas (hora de Lima).
   // Ejemplo: 'Cinturón Dark Knight': {texto: 'ÚLTIMO DÍA', desde: 'AAAA-MM-DD HH:MM', hasta: 'AAAA-MM-DD HH:MM'}

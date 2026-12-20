@@ -136,16 +136,19 @@ function lanzamientoDe(nombre){
   const l = (cfg.LANZAMIENTOS || {})[nombre];
   if(!l) return null;
   const desde = parseFechaLima(l.desde), hasta = parseFechaLima(l.hasta);
-  return desde ? {desde: desde, hasta: hasta || desde + 7 * 86400000, etiqueta: l.etiqueta || 'NEW DROP'} : null;
+  return desde ? {desde: desde, hasta: hasta || desde + 7 * 86400000, etiqueta: l.etiqueta || 'NEW DROP', claro: !!l.claro} : null;
 }
 // "Sale hoy a las 6:00 pm" / "Sale el 30 de octubre a las 6:00 pm" (hora de Lima).
-function textoSale(ms){
+function textoSale(ms, verbo){
   const d = new Date(ms - 5 * 3600 * 1000), h = d.getUTCHours(), m = d.getUTCMinutes();
   const hora = ((h % 12) || 12) + ':' + String(m).padStart(2, '0') + ' ' + (h < 12 ? 'am' : 'pm');
   const hoy = new Date(Date.now() - 5 * 3600 * 1000);
   const esHoy = hoy.getUTCFullYear() === d.getUTCFullYear() && hoy.getUTCMonth() === d.getUTCMonth() && hoy.getUTCDate() === d.getUTCDate();
-  return 'Sale ' + (esHoy ? 'hoy' : 'el ' + d.getUTCDate() + ' de ' + MESES[d.getUTCMonth()]) + ' a las ' + hora;
+  const dia = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'][d.getUTCDay()];
+  return (verbo || 'Sale') + ' ' + (esHoy ? 'hoy' : (verbo ? 'el ' + dia + ' ' + d.getUTCDate() : 'el ' + d.getUTCDate() + ' de ' + MESES[d.getUTCMonth()])) + ' a las ' + hora;
 }
+// "Vuelve" para un producto que regresa (etiqueta VOLVIÓ), "Sale" para uno nuevo.
+function verboDe(nombre){ const l = lanzamientoDe(nombre); return l && l.etiqueta === 'VOLVIÓ' ? 'Vuelve' : 'Sale'; }
 function parseFechaLima(s){
   s = String(s == null ? '' : s).trim();
   if(!s) return null;
@@ -936,13 +939,14 @@ function tarjetaHTML(e, ahora){
   const opciones = e.variantes.length > 1
     ? '<div class="variantes-txt">' + esc(e.variantes.map(v => v.variante || v.nombre).join(' · ')) + '</div>'
     : (grupo && grupo.variantes.length > 1 ? '<div class="variantes-txt">También en ' + esc(grupo.variantes.filter(v => v !== p).map(v => v.variante || v.nombre).join(' · ')) + '</div>' : '');
-  return '<a class="prod' + (apagado ? ' agotado' : '') + (e.lanzamiento ? ' teaser' : '') + '" href="#/p/' + esc(e.id) + '">' +
+  return '<a class="prod' + (apagado ? ' agotado' : '') + (e.lanzamiento && !(lz && lz.claro) ? ' teaser' : '') + '" href="#/p/' + esc(e.id) + '">' +
     '<div class="prod-foto"><img loading="lazy" src="' + esc(fotoEntrada(e)) + '" data-fotos="' + esc(e.fotos.filter(f => !esVideo(f)).slice(0, 5).join('|')) + '" alt="' + esc(e.nombre) + '">' +
     '<div class="tags">' + tags + '</div>' +
-    (e.lanzamiento ? '<div class="prod-sale">' + esc(textoSale(e.lanzamiento)) +
-      '<b class="mono" data-hasta="' + e.lanzamiento + '">' + fmtCuenta(e.lanzamiento - ahora) + '</b></div>' : '') + '</div>' +
+    '</div>' +
     '<div class="prod-info">' + etiquetasHTML(e) + '<div class="prod-nombre">' + esc(e.nombre) + '</div>' + opciones +
     preciosHTML(p, ahora) +
+    (e.lanzamiento ? '<div class="prod-vuelve">' + esc(textoSale(e.lanzamiento, verboDe(p.nombre))) +
+      '<b class="mono" data-hasta="' + e.lanzamiento + '">' + fmtCuenta(e.lanzamiento - ahora) + '</b></div>' : '') +
     // El envío gratis se muestra también en agotados: así se sabe que vuelve con envío gratis.
     (p.envioGratis ? '<div class="envio-gratis">Envío gratis</div>' : '') +
     (e.disponible ? cuentaHTML(p, ahora) : '') +
@@ -1366,7 +1370,7 @@ function renderHeroDrop(ahora){
     const l = lanzamientoDe(nombre), p = PRODUCTOS.find(x => x.nombre === nombre);
     if(html || !l || !p || ahora >= l.hasta || !p.visible) return;
     html = '<a class="hero-promo hero-drop" href="#catalogo" data-scroll="cat-' + slug(p.categoria) + '"><span class="hero-promo-titulo">🖤 ' + esc(l.etiqueta) + '</span>' +
-      '<span class="hero-promo-sub">' + esc(nombre) + ' · ' + (ahora < l.desde ? esc(textoSale(l.desde)) + ' · ' : '') + 'Ver ' + esc(p.categoria.toLowerCase()) + ' →</span></a>';
+      '<span class="hero-promo-sub">' + esc(nombre) + ' · ' + (ahora < l.desde ? esc(textoSale(l.desde, verboDe(nombre))) + ' · ' : '') + 'Ver ' + esc(p.categoria.toLowerCase()) + ' →</span></a>';
   });
   el.innerHTML = html;
 }
@@ -2331,7 +2335,7 @@ function textoAviso(p){
     : '¡Hola Timeless! Quiero que me avisen cuando vuelva a haber stock de: ' + p.nombre;
 }
 function avisoHTML(p){
-  const estado = p.proximamente ? (p.lanzamiento ? textoSale(p.lanzamiento) : 'Próximamente') : (p.restock ? 'Restock en camino' : 'Agotado');
+  const estado = p.proximamente ? (p.lanzamiento ? textoSale(p.lanzamiento, verboDe(p.nombre)) : 'Próximamente') : (p.restock ? 'Restock en camino' : 'Agotado');
   return '<button type="button" class="btn" disabled>' + estado + '</button>' +
     '<p class="aviso-titulo">' + (p.proximamente || p.restock ? '¿Quieres que te avisemos cuando llegue?' : '¿Quieres que te avisemos cuando vuelva?') + '</p>' +
     '<a class="btn btn-wa" href="' + esc(urlWhatsApp(textoAviso(p))) + '" target="_blank" rel="noopener" data-contar="avisame/' + esc(p.id) + '">Avísame por WhatsApp</a>' +
