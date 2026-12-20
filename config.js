@@ -153,6 +153,8 @@ const CATALOGO_CONFIG = {
   // "Más vendidos" siempre muestra 6. Si se agota alguno y la fila queda con menos, se llena con
   // estos productos (en este orden), AUNQUE estén agotados o en restock: así la gente puede
   // dejar su "Avísame". Hoy hay 6 disponibles, así que esto no se nota hasta que se agote uno.
+  // Este producto va primero en "Más vendidos" hasta esa fecha (aunque aún no se pueda pedir).
+  MAS_VENDIDOS_PRIMERO: {producto: 'Collar Chrome Hearts', hasta: '2026-12-27 23:59'},
   MAS_VENDIDOS_RELLENO: ['Anillos Demon & Angel Wings Duki', 'Collar Phantom Star'],
 
   // Al entrar, cada categoría que tenga algo disponible abre como si ya hubieran tocado
@@ -248,7 +250,7 @@ const CATALOGO_CONFIG = {
   // Hasta "hasta" lleva la etiqueta NEW DROP (vacío = 7 días).
   LANZAMIENTOS: {
     // Volvió el Collar Chrome Hearts (plan de Marketing, 20-dic): sale el lunes 21 a las 6 pm.
-    'Collar Chrome Hearts': {desde: '2026-12-21 18:00', hasta: '2026-12-27 23:59'},
+    'Collar Chrome Hearts': {desde: '2026-12-21 18:00', hasta: '2026-12-27 23:59', etiqueta: 'VOLVIÓ'},
   },
 
   // Productos a precio fijo: no entran en las promos que van por categoría (collares, cinturón + collar).
@@ -282,7 +284,7 @@ const CATALOGO_CONFIG = {
   // Botoncito extra al inicio de los avisos del inicio (antes de "Puntos de recojo sin costo").
   // Sale solo hasta "hasta" y mientras el producto esté disponible.
   // Ejemplo: {producto: 'Nombre exacto', texto: 'Volvieron los anillos Duki 🖤', hasta: 'AAAA-MM-DD HH:MM'}
-  AVISO_CHIP: {producto: 'Collar Gothic Cross', texto: 'Restock de collares 💜', hasta: '2026-12-14 23:59'},
+  AVISO_CHIP: {producto: 'Collar Chrome Hearts', texto: 'VOLVIÓ EL COLLAR CHROME HEARTS 🔥', hasta: '2026-12-27 23:59', destacado: true},
 
   // Líneas dentro de una categoría (columna "Linea" de la hoja). Se muestran como
   // etiqueta en la tarjeta (con esta descripción al pasar el cursor) y en la ficha.
