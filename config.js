@@ -56,7 +56,7 @@ const CATALOGO_CONFIG = {
     quitarSiAgota: [{promo: 'Collar Duki + Anillos Duki', frases: [' · Promo fan de Duki: collar + anillos a S/65', ' y promo fan de Duki']}],
     // Etapas: desde cada fecha cambia el texto (y el fin). urgente = franja roja.
     etapas: [
-      {desde: '2026-12-29 00:00', urgente: true,
+      {desde: '2026-12-28 00:00', urgente: true,
        texto: '🎆 ÚLTIMOS DÍAS DE LAS PROMOS DE FIN DE AÑO · Hasta el 31 de diciembre · 2 collares: AHORRAS S/5 · 3 o más: S/10 · Cinturón + collar: AHORRAS S/10 · Promo fan de Duki: collar + anillos a S/65'},
       {desde: '2026-12-31 00:00', urgente: true,
        texto: '🎆 ÚLTIMO DÍA DE LAS PROMOS DE FIN DE AÑO · Solo hoy hasta las 11:59 p.m. · Collares, cinturón + collar y promo fan de Duki'},
